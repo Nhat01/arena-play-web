@@ -17,6 +17,8 @@ import { SokobanGame } from './SokobanGame';
 import { UnblockMeGame } from './UnblockMeGame';
 import { ColumnsGame } from './ColumnsGame';
 import { ConnectDotsGame } from './ConnectDotsGame';
+import { FlowFreeGame } from './FlowFreeGame';
+import { MemoryMatchGame } from './MemoryMatchGame';
 import { ColorLinesGame } from './ColorLinesGame';
 import { TripleTileGame } from './TripleTileGame';
 import { NutsBoltsGame } from './NutsBoltsGame';
@@ -263,6 +265,26 @@ export function GameStage({
           <ConnectDotsGame
             key={roundKey}
             config={cfg as unknown as Parameters<typeof ConnectDotsGame>[0]['config']}
+            disabled={disabled}
+            onScoreChange={sendProgress}
+            onFinish={handleFinish}
+          />
+        );
+      case 'flowfree':
+        return (
+          <FlowFreeGame
+            key={roundKey}
+            config={cfg as unknown as Parameters<typeof FlowFreeGame>[0]['config']}
+            disabled={disabled}
+            onScoreChange={sendProgress}
+            onFinish={handleFinish}
+          />
+        );
+      case 'memorymatch':
+        return (
+          <MemoryMatchGame
+            key={roundKey}
+            config={cfg as unknown as Parameters<typeof MemoryMatchGame>[0]['config']}
             disabled={disabled}
             onScoreChange={sendProgress}
             onFinish={handleFinish}

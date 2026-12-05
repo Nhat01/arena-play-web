@@ -200,6 +200,37 @@ function presetFor(
         options: { levels: m.levels, gridSize: m.gridSize, difficulty: m.difficulty },
       };
     }
+    case 'flowfree': {
+      const map: Record<DifficultyKey, { levels: number; gridSize: number; difficulty: DifficultyKey; durationSec: number }> = {
+        easy: { levels: 2, gridSize: 5, difficulty: 'easy', durationSec: 120 },
+        normal: { levels: 3, gridSize: 6, difficulty: 'normal', durationSec: 150 },
+        medium: { levels: 3, gridSize: 6, difficulty: 'medium', durationSec: 180 },
+        hard: { levels: 4, gridSize: 7, difficulty: 'hard', durationSec: 210 },
+        extreme: { levels: 5, gridSize: 8, difficulty: 'extreme', durationSec: 270 },
+      };
+      const m = map[level];
+      const cap = currentOpts.variant === 'hex' ? 7 : 8;
+      return {
+        durationSec: m.durationSec,
+        options: {
+          ...currentOpts,
+          levels: m.levels,
+          gridSize: Math.min(m.gridSize, cap),
+          difficulty: m.difficulty,
+        },
+      };
+    }
+    case 'memorymatch': {
+      const map: Record<DifficultyKey, { pairs: number; durationSec: number }> = {
+        easy: { pairs: 6, durationSec: 90 },
+        normal: { pairs: 10, durationSec: 120 },
+        medium: { pairs: 14, durationSec: 150 },
+        hard: { pairs: 20, durationSec: 180 },
+        extreme: { pairs: 28, durationSec: 240 },
+      };
+      const m = map[level];
+      return { durationSec: m.durationSec, options: { pairs: m.pairs } };
+    }
     case 'colorlines': {
       const map: Record<DifficultyKey, { targetScore: number; colors: number; minLine: number; durationSec: number }> = {
         easy: { targetScore: 80, colors: 5, minLine: 4, durationSec: 150 },
@@ -404,6 +435,10 @@ function defaultOptionsFor(gameId: string): Record<string, unknown> {
       return { targetScore: 3000, kinds: 6, speedLevel: 2 };
     case 'connectdots':
       return { levels: 3, gridSize: 6, difficulty: 'medium' };
+    case 'flowfree':
+      return { levels: 3, gridSize: 6, difficulty: 'medium', variant: 'square' };
+    case 'memorymatch':
+      return { pairs: 14 };
     case 'colorlines':
       return { targetScore: 150, colors: 7, minLine: 5 };
     case 'tripletile':
@@ -477,6 +512,8 @@ export function RoundEditor({ games, rounds, roundIndex, disabled, onSave }: Pro
       gameId === 'unblockme' ||
       gameId === 'columns' ||
       gameId === 'connectdots' ||
+      gameId === 'flowfree' ||
+      gameId === 'memorymatch' ||
       gameId === 'colorlines' ||
       gameId === 'tripletile' ||
       gameId === 'nutsbolts' ||
@@ -598,6 +635,8 @@ export function RoundEditor({ games, rounds, roundIndex, disabled, onSave }: Pro
             d.game === 'sokoban' ||
             d.game === 'unblockme' ||
             d.game === 'connectdots' ||
+            d.game === 'flowfree' ||
+            d.game === 'memorymatch' ||
             d.game === 'tripletile' ||
             d.game === 'nutsbolts' ||
             d.game === 'spotdiff' ||
@@ -1212,6 +1251,80 @@ export function RoundEditor({ games, rounds, roundIndex, disabled, onSave }: Pro
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono"
                     />
                   </div>
+                </div>
+              )}
+
+              {d.game === 'flowfree' && (
+                <div className="grid sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-800/80">
+                  <div>
+                    <label className="text-slate-400 block mb-1">Kiểu bàn chơi</label>
+                    <select
+                      disabled={disabled}
+                      value={String(d.options.variant ?? 'square')}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        const gs = Number(d.options.gridSize ?? 6);
+                        updateDraft(idx, {
+                          options: {
+                            ...d.options,
+                            variant: v,
+                            gridSize: v === 'hex' ? Math.min(7, gs) : gs,
+                          },
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                    >
+                      <option value="square">Vuông (4 hướng)</option>
+                      <option value="bridge">Cầu vượt (được cắt nhau)</option>
+                      <option value="hex">Lục giác (6 hướng)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-1">Số màn cần giải (1-8)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={8}
+                      disabled={disabled}
+                      value={Number(d.options.levels ?? 3)}
+                      onChange={(e) => updateOption(idx, 'levels', Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-1">
+                      Kích thước lưới N×N (5-{d.options.variant === 'hex' ? 7 : 8})
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={d.options.variant === 'hex' ? 7 : 8}
+                      disabled={disabled}
+                      value={Number(d.options.gridSize ?? 6)}
+                      onChange={(e) => updateOption(idx, 'gridSize', Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {d.game === 'memorymatch' && (
+                <div className="grid sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-800/80 items-end">
+                  <div>
+                    <label className="text-slate-400 block mb-1">Số cặp hình (6-30)</label>
+                    <input
+                      type="number"
+                      min={6}
+                      max={30}
+                      disabled={disabled}
+                      value={Number(d.options.pairs ?? 14)}
+                      onChange={(e) => updateOption(idx, 'pairs', Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-400 pb-2">
+                    Bộ bài được xáo theo seed chung của vòng, mọi người chơi cùng một bộ. Ghép hết toàn bộ cặp để hoàn thành.
+                  </p>
                 </div>
               )}
 

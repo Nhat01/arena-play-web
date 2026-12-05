@@ -63,6 +63,18 @@ export const GAME_META: Record<string, GameMetaInfo> = {
     shortDesc: 'Nối các cặp chấm tròn cùng màu sao cho các đường ống không cắt nhau.',
     tags: ['Tư duy'],
   },
+  flowfree: {
+    icon: '🌈',
+    category: 'logic',
+    shortDesc: 'Nối các cặp chấm cùng màu lấp đầy lưới; có biến thể lưới vuông, cầu vượt và lục giác.',
+    tags: ['Giải đố', 'Biến thể'],
+  },
+  memorymatch: {
+    icon: '🃏',
+    category: 'match',
+    shortDesc: 'Lật từng cặp thẻ, ghi nhớ vị trí hình và ghép hết các cặp nhanh nhất.',
+    tags: ['Trí nhớ', 'Tốc độ'],
+  },
   watersort: {
     icon: '🧪',
     category: 'logic',
