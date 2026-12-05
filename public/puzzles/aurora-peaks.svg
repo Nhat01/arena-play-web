@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#040714"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="aurora1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#sky)"/>
+  <!-- Stars -->
+  <g fill="#fff" opacity="0.85">
+    <circle cx="90" cy="80" r="2.5"/><circle cx="180" cy="130" r="1.8"/><circle cx="260" cy="60" r="2"/>
+    <circle cx="350" cy="110" r="3"/><circle cx="440" cy="70" r="1.5"/><circle cx="530" cy="140" r="2.2"/>
+    <circle cx="620" cy="85" r="2.5"/><circle cx="710" cy="120" r="1.8"/><circle cx="140" cy="210" r="2"/>
+    <circle cx="680" cy="220" r="2.5"/><circle cx="490" cy="190" r="1.8"/><circle cx="300" cy="200" r="2"/>
+  </g>
+  <!-- Moon -->
+  <circle cx="650" cy="150" r="46" fill="#fef08a" opacity="0.95"/>
+  <circle cx="668" cy="142" r="40" fill="#0f172a" opacity="0.85"/>
+  <!-- Aurora ribbons -->
+  <path d="M-20 260 Q180 120 380 230 T820 170 L820 340 Q580 390 360 290 T-20 360 Z" fill="url(#aurora1)" opacity="0.55"/>
+  <path d="M-20 310 Q220 190 460 280 T820 240 L820 380 Q560 420 340 340 T-20 400 Z" fill="#2dd4bf" opacity="0.35"/>
+  <!-- Back Mountains -->
+  <path d="M0 520 L140 310 L270 430 L420 240 L570 410 L700 280 L800 420 L800 540 L0 540 Z" fill="#1e293b"/>
+  <!-- Snow caps -->
+  <path d="M420 240 L370 315 L405 305 L430 330 L470 305 Z" fill="#e2e8f0"/>
+  <path d="M140 310 L105 365 L135 355 L155 375 L180 355 Z" fill="#cbd5e1"/>
+  <path d="M700 280 L660 335 L690 325 L715 345 L740 325 Z" fill="#e2e8f0"/>
+  <!-- Front Mountains -->
+  <path d="M0 540 L90 400 L220 490 L350 380 L510 510 L650 390 L800 510 L800 560 L0 560 Z" fill="#0f172a"/>
+  <!-- Lake -->
+  <rect x="0" y="540" width="800" height="260" fill="url(#lake)"/>
+  <path d="M220 560 Q400 640 580 560 L640 800 L160 800 Z" fill="#22d3ee" opacity="0.18"/>
+  <path d="M310 580 Q400 660 490 580 L530 780 L270 780 Z" fill="#34d399" opacity="0.16"/>
+  <!-- Pine silhouettes -->
+  <g fill="#020617">
+    <path d="M30 620 L55 510 L80 620 Z"/><path d="M75 630 L105 490 L135 630 Z"/>
+    <path d="M670 630 L700 495 L730 630 Z"/><path d="M720 620 L750 520 L780 620 Z"/>
+  </g>
+  <!-- Cabin with warm light -->
+  <rect x="150" y="545" width="70" height="45" fill="#1e1b4b"/>
+  <polygon points="140,545 185,510 230,545" fill="#312e81"/>
+  <rect x="175" y="558" width="20" height="20" fill="#fbbf24"/>
+</svg>

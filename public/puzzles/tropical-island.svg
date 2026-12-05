@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="tropSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#tropSky)"/>
+  <circle cx="620" cy="180" r="76" fill="#fde047"/>
+  <!-- Clouds -->
+  <g fill="#fff" opacity="0.85">
+    <ellipse cx="190" cy="150" rx="85" ry="30"/><ellipse cx="230" cy="135" rx="60" ry="28"/>
+    <ellipse cx="470" cy="220" rx="70" ry="22"/>
+  </g>
+  <!-- Ocean -->
+  <rect x="0" y="450" width="800" height="350" fill="url(#sea)"/>
+  <!-- Sailboat -->
+  <polygon points="500,450 580,450 565,480 515,480" fill="#dc2626"/>
+  <polygon points="540,340 540,445 595,445" fill="#fff"/>
+  <polygon points="535,365 535,445 490,445" fill="#fef08a"/>
+  <!-- Sandy Island -->
+  <path d="M0 540 Q220 480 390 620 L390 800 L0 800 Z" fill="#fcd34d"/>
+  <!-- Lighthouse -->
+  <polygon points="105,495 145,495 138,340 112,340" fill="#f8fafc"/>
+  <rect x="111" y="385" width="28" height="26" fill="#ef4444"/>
+  <rect x="108" y="440" width="34" height="26" fill="#ef4444"/>
+  <rect x="106" y="318" width="38" height="24" fill="#fbbf24"/>
+  <polygon points="100,318 125,290 150,318" fill="#dc2626"/>
+  <!-- Palm Tree -->
+  <path d="M260 580 Q290 470 250 380" fill="none" stroke="#78350f" stroke-width="22" stroke-linecap="round"/>
+  <g fill="#16a34a">
+    <path d="M250 380 Q180 350 140 395 Q200 395 250 380 Z"/>
+    <path d="M250 380 Q210 310 175 305 Q230 330 250 380 Z"/>
+    <path d="M250 380 Q320 335 360 375 Q300 380 250 380 Z"/>
+    <path d="M250 380 Q315 385 335 440 Q285 415 250 380 Z"/>
+  </g>
+</svg>

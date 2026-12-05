@@ -1,0 +1,578 @@
+{
+  "levels": [
+    {
+      "image_a": "level1/original.jpg",
+      "image_b": "level1/modified1.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "flag",
+          "x": 1066,
+          "y": 152,
+          "radius": 35
+        },
+        {
+          "name": "biplane",
+          "x": 940,
+          "y": 172,
+          "radius": 50
+        },
+        {
+          "name": "plant_leaf",
+          "x": 570,
+          "y": 510,
+          "radius": 60
+        },
+        {
+          "name": "bean_bag",
+          "x": 1041,
+          "y": 588,
+          "radius": 150
+        },
+        {
+          "name": "train_wagon",
+          "x": 376,
+          "y": 662,
+          "radius": 45
+        },
+        {
+          "name": "block_A",
+          "x": 670,
+          "y": 692,
+          "radius": 42
+        }
+      ]
+    },
+    {
+      "image_a": "level1/original.jpg",
+      "image_b": "level1/modified2.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "clock_frame",
+          "x": 619,
+          "y": 176,
+          "radius": 60
+        },
+        {
+          "name": "flag",
+          "x": 1066,
+          "y": 152,
+          "radius": 35
+        },
+        {
+          "name": "dino_top_shelf",
+          "x": 866,
+          "y": 272,
+          "radius": 40
+        },
+        {
+          "name": "dino_orange",
+          "x": 811,
+          "y": 372,
+          "radius": 40
+        }
+      ]
+    },
+    {
+      "image_a": "level2/original.png",
+      "image_b": "level2/modified1.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "robot_color",
+          "x": 82,
+          "y": 198,
+          "radius": 60
+        },
+        {
+          "name": "cushion_removed",
+          "x": 856,
+          "y": 668,
+          "radius": 75
+        },
+        {
+          "name": "flag_removed",
+          "x": 586,
+          "y": 146,
+          "radius": 40
+        },
+        {
+          "name": "ball_color",
+          "x": 226,
+          "y": 794,
+          "radius": 60
+        },
+        {
+          "name": "yellow_car_removed",
+          "x": 185,
+          "y": 358,
+          "radius": 55
+        },
+        {
+          "name": "clock_frame",
+          "x": 648,
+          "y": 222,
+          "radius": 45
+        }
+      ]
+    },
+    {
+      "image_a": "level2/original.png",
+      "image_b": "level2/modified2.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "flag_removed",
+          "x": 586,
+          "y": 146,
+          "radius": 40
+        },
+        {
+          "name": "lampshade_pink",
+          "x": 438,
+          "y": 408,
+          "radius": 45
+        },
+        {
+          "name": "succulent_removed",
+          "x": 230,
+          "y": 91,
+          "radius": 50
+        }
+      ]
+    },
+    {
+      "image_a": "level2/original.png",
+      "image_b": "level2/modified3.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "clock_frame",
+          "x": 647,
+          "y": 221,
+          "radius": 48
+        },
+        {
+          "name": "boat_replaced_by_train",
+          "x": 388,
+          "y": 298,
+          "radius": 50
+        },
+        {
+          "name": "pencil_cup_removed",
+          "x": 905,
+          "y": 452,
+          "radius": 42
+        },
+        {
+          "name": "cushion_purple",
+          "x": 859,
+          "y": 736,
+          "radius": 85
+        }
+      ]
+    },
+    {
+      "image_a": "level3/original.png",
+      "image_b": "level3/modified1.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "curtain_left",
+          "x": 85,
+          "y": 260,
+          "radius": 140
+        },
+        {
+          "name": "curtain_right",
+          "x": 335,
+          "y": 250,
+          "radius": 105
+        },
+        {
+          "name": "teapot_red",
+          "x": 645,
+          "y": 465,
+          "radius": 55
+        },
+        {
+          "name": "banana_removed",
+          "x": 566,
+          "y": 452,
+          "radius": 32
+        },
+        {
+          "name": "black_pan_removed",
+          "x": 779,
+          "y": 319,
+          "radius": 75
+        },
+        {
+          "name": "cushion_green",
+          "x": 849,
+          "y": 640,
+          "radius": 90
+        },
+        {
+          "name": "rubber_duck_removed",
+          "x": 268,
+          "y": 820,
+          "radius": 55
+        }
+      ]
+    },
+    {
+      "image_a": "level3/original.png",
+      "image_b": "level3/modified2.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "clock_frame_red",
+          "x": 443,
+          "y": 145,
+          "radius": 50
+        },
+        {
+          "name": "painting_removed",
+          "x": 442,
+          "y": 271,
+          "radius": 65
+        },
+        {
+          "name": "herb_pot_changed",
+          "x": 300,
+          "y": 371,
+          "radius": 70
+        },
+        {
+          "name": "toaster_red",
+          "x": 923,
+          "y": 404,
+          "radius": 55
+        },
+        {
+          "name": "rubber_duck_removed",
+          "x": 268,
+          "y": 822,
+          "radius": 55
+        }
+      ]
+    },
+    {
+      "image_a": "level3/original.png",
+      "image_b": "level3/modified3.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "banana_removed",
+          "x": 562,
+          "y": 452,
+          "radius": 40
+        },
+        {
+          "name": "succulent_removed",
+          "x": 960,
+          "y": 76,
+          "radius": 45
+        },
+        {
+          "name": "hanging_mug_removed",
+          "x": 1170,
+          "y": 283,
+          "radius": 45
+        },
+        {
+          "name": "vase_pink",
+          "x": 457,
+          "y": 470,
+          "radius": 55
+        },
+        {
+          "name": "teacup_blue",
+          "x": 720,
+          "y": 490,
+          "radius": 45
+        }
+      ]
+    },
+    {
+      "image_a": "level4/original.png",
+      "image_b": "level4/modified1.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "kite_blue",
+          "x": 830,
+          "y": 148,
+          "radius": 55
+        },
+        {
+          "name": "balloon_removed",
+          "x": 387,
+          "y": 363,
+          "radius": 35
+        },
+        {
+          "name": "dress_red",
+          "x": 712,
+          "y": 580,
+          "radius": 85
+        },
+        {
+          "name": "signpost_removed",
+          "x": 946,
+          "y": 445,
+          "radius": 90
+        },
+        {
+          "name": "boy_hoodie_green",
+          "x": 545,
+          "y": 655,
+          "radius": 68
+        },
+        {
+          "name": "picnic_basket_removed",
+          "x": 354,
+          "y": 489,
+          "radius": 35
+        }
+      ]
+    },
+    {
+      "image_a": "level4/original.png",
+      "image_b": "level4/modified2.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "balloon_removed",
+          "x": 387,
+          "y": 363,
+          "radius": 35
+        },
+        {
+          "name": "umbrella_pink",
+          "x": 452,
+          "y": 362,
+          "radius": 55
+        },
+        {
+          "name": "ball_to_basketball",
+          "x": 553,
+          "y": 560,
+          "radius": 35
+        },
+        {
+          "name": "duck_removed",
+          "x": 79,
+          "y": 668,
+          "radius": 48
+        },
+        {
+          "name": "stroller_yellow",
+          "x": 1015,
+          "y": 545,
+          "radius": 62
+        },
+        {
+          "name": "pink_bicycle_removed",
+          "x": 1139,
+          "y": 486,
+          "radius": 68
+        }
+      ]
+    },
+    {
+      "image_a": "level4/original.png",
+      "image_b": "level4/modified3.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "kite_green",
+          "x": 830,
+          "y": 148,
+          "radius": 58
+        },
+        {
+          "name": "small_bicycle_removed",
+          "x": 366,
+          "y": 415,
+          "radius": 42
+        },
+        {
+          "name": "dog_black",
+          "x": 800,
+          "y": 627,
+          "radius": 62
+        },
+        {
+          "name": "easel_canvas_blank",
+          "x": 148,
+          "y": 453,
+          "radius": 42
+        },
+        {
+          "name": "old_man_cardigan_blue",
+          "x": 866,
+          "y": 514,
+          "radius": 50
+        },
+        {
+          "name": "flowers_white",
+          "x": 70,
+          "y": 533,
+          "radius": 90
+        }
+      ]
+    },
+    {
+      "image_a": "level5/original.png",
+      "image_b": "level5/modified1.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "tent_blue",
+          "x": 257,
+          "y": 575,
+          "radius": 128
+        },
+        {
+          "name": "squirrel_removed",
+          "x": 1061,
+          "y": 528,
+          "radius": 42
+        },
+        {
+          "name": "backpack_yellow",
+          "x": 519,
+          "y": 689,
+          "radius": 50
+        },
+        {
+          "name": "lantern_removed",
+          "x": 98,
+          "y": 478,
+          "radius": 70
+        },
+        {
+          "name": "thermos_red",
+          "x": 875,
+          "y": 526,
+          "radius": 40
+        },
+        {
+          "name": "firewood_removed",
+          "x": 318,
+          "y": 728,
+          "radius": 55
+        }
+      ]
+    },
+    {
+      "image_a": "level5/original.png",
+      "image_b": "level5/modified2.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "tent_red",
+          "x": 257,
+          "y": 575,
+          "radius": 128
+        },
+        {
+          "name": "squirrel_left_removed",
+          "x": 164,
+          "y": 678,
+          "radius": 45
+        },
+        {
+          "name": "kayak_yellow",
+          "x": 467,
+          "y": 540,
+          "radius": 120
+        },
+        {
+          "name": "kettle_to_pot",
+          "x": 417,
+          "y": 645,
+          "radius": 40
+        },
+        {
+          "name": "bucket_removed",
+          "x": 484,
+          "y": 563,
+          "radius": 30
+        },
+        {
+          "name": "bucket2_removed",
+          "x": 884,
+          "y": 533,
+          "radius": 28
+        },
+        {
+          "name": "sweater_pink",
+          "x": 985,
+          "y": 435,
+          "radius": 52
+        }
+      ]
+    },
+    {
+      "image_a": "level5/original.png",
+      "image_b": "level5/modified3.jpg",
+      "width": 1200,
+      "height": 896,
+      "differences": [
+        {
+          "name": "backpack_green",
+          "x": 526,
+          "y": 694,
+          "radius": 52
+        },
+        {
+          "name": "raincoat_red",
+          "x": 502,
+          "y": 433,
+          "radius": 52
+        },
+        {
+          "name": "rowboat_blue",
+          "x": 803,
+          "y": 428,
+          "radius": 82
+        },
+        {
+          "name": "hoodie_blue",
+          "x": 688,
+          "y": 534,
+          "radius": 40
+        },
+        {
+          "name": "basket_to_cooler",
+          "x": 832,
+          "y": 520,
+          "radius": 38
+        },
+        {
+          "name": "rock_changed",
+          "x": 930,
+          "y": 518,
+          "radius": 34
+        }
+      ]
+    }
+  ]
+}
