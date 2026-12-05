@@ -35,9 +35,10 @@ Biến `VITE_*` được nhúng vào bundle **lúc build**, nên đổi giá tr�
    - Build Command: `npm run build`
    - Output Directory: `dist`
 4. Environment Variables (Production + Preview):
-   - `VITE_SERVER_URL` = public URL của backend Northflank, ví dụ `https://game-server-abc.code.run` (không có `/` cuối)
+   - `VITE_SERVER_URL` = public URL của backend Render, ví dụ `https://game-online-server.onrender.com` (không có `/` cuối)
    - `VITE_ADMIN_PATH` = `/host-portal-k9x2` hoặc đường dẫn riêng
 5. Deploy. `vercel.json` đã có rewrite SPA (`/(.*)` → `/index.html`).
 6. Sau khi có domain Vercel, thêm domain đó vào `CLIENT_ORIGIN` của backend rồi restart/redeploy backend.
+7. Backend Render free ngủ sau 15 phút không có traffic; lần mở đầu tiên có thể chờ ~1 phút. Trước giờ thi đấu, chạy `node scripts/wake.js https://<backend> 600` trong thư mục `server` (hoặc ping `/health`) để đánh thức trước. Lưu ý **750 giờ/tháng dùng chung cho mọi free service**: nếu đã có service khác ping 24/7, chỉ bật backend game trong lúc chơi; xem mục **7. Chống cold start & phương án thay thế** trong `server/README.md`.
 
-Chi tiết đầy đủ (Neon, Northflank, Google OAuth, lỗi thường gặp) xem `../game-online/server/README.md` mục **Triển khai production**.
+Chi tiết đầy đủ (Neon, Render, Google OAuth, lỗi thường gặp) xem `../game-online/server/README.md` mục **Triển khai production**.
