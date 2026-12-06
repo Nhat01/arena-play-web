@@ -1,38 +1,49 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
+import { CARD_ICONS } from './memorymatch/icons';
+import { GAP, HEIGHT_FACTOR, layoutFor } from './memorymatch/layout';
+import { MemoryCard } from './memorymatch/MemoryCard';
+import { MemoryHud } from './memorymatch/MemoryHud';
+import { MemoryMatchStyles } from './memorymatch/MemoryMatchStyles';
+import type { MemoryMatchGameProps } from './memorymatch/types';
 
-interface MemoryMatchConfig {
-  seed: number;
-  pairs: number;
-}
-
-interface Props {
-  config: MemoryMatchConfig;
-  disabled: boolean;
-  onScoreChange: (score: number, progress: number) => void;
-  onFinish: (payload: { score: number }) => void;
-}
-
-const CARD_ICONS = [
-  '🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🐳', '🦉', '🐝', '🦋',
-  '🍎', '🍉', '🍒', '🍇', '🍋', '💎', '🚀', '⚡', '🔥', '🌟',
-  '🎯', '🎮', '🎵', '👑', '🌈', '❄️', '🍀', '🍄', '⚽', '🏆',
-];
-
-/** So cot hop ly de bang the gan vuong, tranh hang cuoi qua le. */
-function columnsFor(pairs: number): number {
-  if (pairs <= 6) return 4;
-  if (pairs <= 10) return 5;
-  if (pairs <= 15) return 6;
-  if (pairs <= 20) return 8;
-  return 10;
-}
-
-export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: Props) {
+export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: MemoryMatchGameProps) {
   const pairs = Math.max(6, Math.min(30, Math.floor(Number(config.pairs) || 14)));
+  // Đo khung chứa để chọn lưới cho thẻ to nhất (xoay màn hình / đổi kích thước sẽ tự chọn lại)
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState({ w: 640, h: 560 });
+  useEffect(() => {
+    const update = () => {
+      const el = wrapRef.current;
+      let w = 640;
+      if (el) {
+        // bề rộng dùng được = bề rộng khung trừ padding hai bên
+        const cs = window.getComputedStyle(el);
+        w = Math.round(
+          el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0),
+        );
+      }
+      // làm tròn chiều cao theo bậc 40px để thanh địa chỉ trình duyệt co/giãn không làm lưới nhảy liên tục
+      const h = Math.max(360, Math.round((window.innerHeight * HEIGHT_FACTOR - 220) / 40) * 40);
+      setAvail((prev) => (Math.abs(prev.w - w) < 2 && prev.h === h ? prev : { w, h }));
+    };
+    update();
+    const ro =
+      typeof ResizeObserver !== 'undefined' && wrapRef.current ? new ResizeObserver(update) : null;
+    if (ro && wrapRef.current) ro.observe(wrapRef.current);
+    window.addEventListener('resize', update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
 
-  // Cung seed => cung bo bai cho moi nguoi choi trong phong.
+  const { cols, rows, full, cell } = useMemo(
+    () => layoutFor(pairs, config.cols, avail),
+    [pairs, config.cols, avail],
+  );
+
   const deck = useMemo(() => {
     const rng = createRng(config.seed);
     const cards: number[] = [];
@@ -42,22 +53,31 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: P
 
   const [flipped, setFlipped] = useState<number[]>([]);
   const [matched, setMatched] = useState<Set<number>>(() => new Set());
+  const [wrongPair, setWrongPair] = useState<[number, number] | null>(null);
+  const [justMatched, setJustMatched] = useState<Set<number>>(() => new Set());
   const [locked, setLocked] = useState(false);
   const [moves, setMoves] = useState(0);
+  const [streak, setStreak] = useState(0);
 
   const finishedRef = useRef(false);
-  const timeoutRef = useRef<number | null>(null);
+  const flipTimerRef = useRef<number | null>(null);
+  const matchTimerRef = useRef<number | null>(null);
 
-  // Doi van / doi bo bai thi reset toan bo trang thai.
   useEffect(() => {
     setFlipped([]);
     setMatched(new Set());
+    setWrongPair(null);
+    setJustMatched(new Set());
     setLocked(false);
     setMoves(0);
+    setStreak(0);
     finishedRef.current = false;
+
     return () => {
-      if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
+      if (flipTimerRef.current !== null) window.clearTimeout(flipTimerRef.current);
+      if (matchTimerRef.current !== null) window.clearTimeout(matchTimerRef.current);
+      flipTimerRef.current = null;
+      matchTimerRef.current = null;
     };
   }, [deck]);
 
@@ -74,9 +94,26 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: P
   }, [matchedPairs, pairs, disabled, onFinish]);
 
   function handleFlip(idx: number) {
-    if (disabled || locked || matched.has(idx) || flipped.includes(idx)) return;
+    if (disabled || matched.has(idx)) return;
 
-    const next = [...flipped, idx];
+    let current = flipped;
+
+    if (locked) {
+      // Cặp sai vẫn đang hiện. Bấm lại đúng 1 trong 2 thẻ sai thì bỏ qua;
+      // bấm thẻ khác thì úp ngay cặp sai và xử lý luôn cú bấm này (không bắt người chơi chờ).
+      if (wrongPair && (wrongPair[0] === idx || wrongPair[1] === idx)) return;
+      if (flipTimerRef.current !== null) {
+        window.clearTimeout(flipTimerRef.current);
+        flipTimerRef.current = null;
+      }
+      setWrongPair(null);
+      setLocked(false);
+      current = [];
+    }
+
+    if (current.includes(idx)) return;
+
+    const next = [...current, idx];
     setFlipped(next);
     if (next.length < 2) return;
 
@@ -85,85 +122,91 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: P
 
     if (deck[a] === deck[b]) {
       setMatched((prev) => new Set([...prev, a, b]));
+      setJustMatched(new Set([a, b]));
+      setStreak((s) => s + 1);
       setFlipped([]);
+
+      if (matchTimerRef.current !== null) window.clearTimeout(matchTimerRef.current);
+      matchTimerRef.current = window.setTimeout(() => {
+        setJustMatched(new Set());
+        matchTimerRef.current = null;
+      }, 450);
       return;
     }
 
+    setStreak(0);
+    setWrongPair([a, b]);
     setLocked(true);
-    timeoutRef.current = window.setTimeout(() => {
+
+    flipTimerRef.current = window.setTimeout(() => {
+      setWrongPair(null);
       setFlipped([]);
       setLocked(false);
-      timeoutRef.current = null;
-    }, 700);
+      flipTimerRef.current = null;
+    }, 620);
   }
 
-  const cols = columnsFor(pairs);
+  // Callback ổn định để MemoryCard (memo) không render lại mỗi lần state đổi
+  const flipRef = useRef(handleFlip);
+  flipRef.current = handleFlip;
+  const onFlip = useCallback((idx: number) => flipRef.current(idx), []);
+
   const done = matchedPairs === pairs;
   const mistakes = Math.max(0, moves - matchedPairs);
 
+  // Bề rộng bảng đúng bằng cols thẻ vuông + khoảng cách (thẻ to nhất vừa khung)
+  const boardWidth = cols * cell + GAP * (cols - 1);
+
   return (
-    <div className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
-      {/* Thanh thong tin */}
-      <div className="w-full max-w-[640px] flex flex-wrap items-center justify-between gap-2 text-xs rounded-2xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 shadow-lg">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 font-semibold text-slate-200">
-            Cặp:{' '}
-            <strong className="font-mono text-emerald-300">
-              {matchedPairs}/{pairs}
-            </strong>
-          </span>
-          <span className="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 font-mono text-slate-300">
-            Lượt: {moves}
-          </span>
-          <span className="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 font-mono text-rose-300">
-            Sai: {mistakes}
-          </span>
-        </div>
-        <span className="font-mono text-cyan-300 font-bold">Điểm: {matchedPairs}</span>
-      </div>
+    <div ref={wrapRef} className="w-full flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
+      <MemoryMatchStyles />
 
-      {/* Bang the */}
-      <div
-        className="grid gap-1.5 sm:gap-2 w-full max-w-[640px]"
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-      >
-        {deck.map((cardKind, idx) => {
-          const isOpen = flipped.includes(idx) || matched.has(idx);
-          const isDone = matched.has(idx);
-          return (
-            <button
+      <div className="w-full flex flex-col items-center gap-3.5" style={{ maxWidth: Math.max(boardWidth, 300) }}>
+        <MemoryHud
+          matchedPairs={matchedPairs}
+          pairs={pairs}
+          moves={moves}
+          mistakes={mistakes}
+          cols={cols}
+          rows={rows}
+          streak={streak}
+        />
+
+        {/* Bảng thẻ: hình chữ nhật cols × rows */}
+        <div
+          className="grid w-full"
+          style={{
+            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+            gap: GAP,
+            maxWidth: boardWidth,
+          }}
+        >
+          {deck.map((cardKind, idx) => (
+            <MemoryCard
               key={idx}
-              type="button"
-              disabled={disabled || isDone}
-              onClick={() => handleFlip(idx)}
-              aria-label={isOpen ? `Thẻ ${CARD_ICONS[cardKind % CARD_ICONS.length]}` : 'Thẻ chưa lật'}
-              className={`aspect-square rounded-xl sm:rounded-2xl border flex items-center justify-center text-2xl sm:text-3xl transition-all duration-200 cursor-pointer ${
-                isDone
-                  ? 'bg-emerald-500/20 border-emerald-400/50 scale-95 opacity-80'
-                  : isOpen
-                    ? 'bg-indigo-500/25 border-indigo-400 shadow-[0_0_18px_rgba(99,102,241,0.35)]'
-                    : 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-700/80 hover:border-cyan-400/60 hover:from-slate-700'
-              }`}
-            >
-              {isOpen ? (
-                <span>{CARD_ICONS[cardKind % CARD_ICONS.length]}</span>
-              ) : (
-                <HelpCircle className="w-5 h-5 sm:w-6 sm:h-6 text-slate-600" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <p className="text-[11px] text-slate-400 text-center max-w-md">
-        Lật 2 thẻ mỗi lượt. Ghép đúng cặp hình giống nhau để ghi điểm; ghép hết toàn bộ cặp để hoàn thành.
-      </p>
-
-      {done && (
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold animate-pop">
-          <Sparkles className="w-4 h-4" /> Hoàn thành tất cả {pairs} cặp hình!
+              idx={idx}
+              icon={CARD_ICONS[cardKind % CARD_ICONS.length]}
+              isOpen={flipped.includes(idx) || matched.has(idx)}
+              isDone={matched.has(idx)}
+              isWrong={wrongPair !== null && (wrongPair[0] === idx || wrongPair[1] === idx)}
+              isFresh={justMatched.has(idx)}
+              disabled={disabled}
+              onFlip={onFlip}
+            />
+          ))}
         </div>
-      )}
+
+        <p className="text-[11px] text-slate-400 text-center max-w-md">
+          Lật 2 thẻ mỗi lượt. Ghép đúng cặp hình giống nhau để ghi điểm; ghép hết toàn bộ cặp để hoàn thành.
+          {!full && ' (Số cặp này không tạo được hình chữ nhật đầy đủ nên hàng cuối bị thiếu thẻ.)'}
+        </p>
+
+        {done && (
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold">
+            <Sparkles className="w-4 h-4" /> Hoàn thành tất cả {pairs} cặp hình!
+          </div>
+        )}
+      </div>
     </div>
   );
 }

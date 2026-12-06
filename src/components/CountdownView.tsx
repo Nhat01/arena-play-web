@@ -15,7 +15,7 @@ const GAME_HINTS: Record<string, string> = {
   unblockme: 'Kéo trượt các khối gỗ để mở đường đưa khối màu đỏ thoát ra cửa bên phải!',
   columns: 'Xếp cột 3 viên ngọc (đảo thứ tự bằng ↑ hoặc chạm), ăn 3+ viên cùng màu theo hàng ngang/dọc/chéo!',
   connectdots: 'Kéo nối các cặp chấm tròn cùng màu sao cho các đường ống không cắt nhau và phủ kín lưới!',
-  flowfree: 'Kéo nối các cặp chấm cùng màu; biến thể cầu vượt cho phép cắt nhau, biến thể lục giác có 6 hướng nối!',
+  flowfree: 'Kéo nối các cặp chấm cùng màu; biến thể cầu cho phép đi trên cầu qua đường khác, biến thể khối lập phương nối qua các mặt khối!',
   memorymatch: 'Lật 2 thẻ mỗi lượt, ghi nhớ vị trí và ghép hết các cặp hình giống nhau nhanh nhất!',
   colorlines: 'Chạm bi rồi chạm ô trống để di chuyển, xếp 5+ bi cùng màu thẳng hàng ngang/dọc/chéo để ghi điểm!',
   tripletile: 'Chọn các ô sáng (không bị che phía trên), gom đủ 3 ô giống nhau vào khay 7 ô để dọn sạch bàn cờ!',

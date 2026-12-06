@@ -1,204 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { createRng, type SeededRng } from '../shared/rng';
+import { createRng } from '../shared/rng';
+import { ColorLinesBoard } from './colorlines/ColorLinesBoard';
+import { ColorLinesHud } from './colorlines/ColorLinesHud';
+import { findBallPath, findLines, pickUpcomingSpawns } from './colorlines/logic';
+import type { ColorLinesGameProps, FlyingBall, Pos, SpawnItem } from './colorlines/types';
 
-interface ColorLinesConfig {
-  seed: number;
-  size: number;
-  colors: number;
-  minLine: number;
-  targetScore?: number | null;
-}
-
-interface Props {
-  config: ColorLinesConfig;
-  disabled: boolean;
-  onScoreChange: (score: number, progress: number) => void;
-  onFinish: (payload: { score: number }) => void;
-}
-
-const BALL_STYLES = [
-  { light: '#fda4af', mid: '#e11d48', dark: '#4c0519', swirl: '#ffe4e6', glow: 'rgba(244,63,94,0.55)' },
-  { light: '#93c5fd', mid: '#2563eb', dark: '#172554', swirl: '#dbeafe', glow: 'rgba(59,130,246,0.55)' },
-  { light: '#6ee7b7', mid: '#10b981', dark: '#022c22', swirl: '#d1fae5', glow: 'rgba(16,185,129,0.55)' },
-  { light: '#fde047', mid: '#d97706', dark: '#451a03', swirl: '#fef9c3', glow: 'rgba(245,158,11,0.55)' },
-  { light: '#d8b4fe', mid: '#9333ea', dark: '#2e1065', swirl: '#f3e8ff', glow: 'rgba(168,85,247,0.55)' },
-  { light: '#67e8f9', mid: '#0891b2', dark: '#083344', swirl: '#cffafe', glow: 'rgba(6,182,212,0.55)' },
-  { light: '#fdba74', mid: '#ea580c', dark: '#431407', swirl: '#ffedd5', glow: 'rgba(249,115,22,0.55)' },
-];
-
-type Pos = [number, number];
-
-interface SpawnItem {
-  r: number;
-  c: number;
-  color: number;
-}
-
-function BallOrb({
-  color,
-  small = false,
-  bouncing = false,
-  popping = false,
-  spawning = false,
-}: {
-  color: number;
-  small?: boolean;
-  bouncing?: boolean;
-  popping?: boolean;
-  spawning?: boolean;
-}) {
-  const idx = (color - 1) % BALL_STYLES.length;
-  const st = BALL_STYLES[idx];
-  const gid = `marble-${idx}-${small ? 's' : 'l'}`;
-
-  if (small) {
-    return (
-      <svg viewBox="0 0 32 32" className="w-[38%] h-[38%] animate-pulse pointer-events-none">
-        <defs>
-          <radialGradient id={gid} cx="35%" cy="30%" r="65%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="35%" stopColor={st.light} />
-            <stop offset="100%" stopColor={st.mid} />
-          </radialGradient>
-        </defs>
-        <circle cx="16" cy="16" r="13" fill={`url(#${gid})`} opacity="0.9" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      className={`w-[86%] h-[86%] pointer-events-none transition-transform ${
-        bouncing ? 'animate-bounce scale-105' : ''
-      } ${popping ? 'animate-orb-pop' : ''} ${spawning ? 'animate-ball-spawn' : ''}`}
-      style={{ filter: `drop-shadow(0 4px 6px rgba(0,0,0,0.65)) drop-shadow(0 0 6px ${st.glow})` }}
-    >
-      <defs>
-        <radialGradient id={gid} cx="32%" cy="28%" r="70%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="18%" stopColor={st.light} />
-          <stop offset="60%" stopColor={st.mid} />
-          <stop offset="100%" stopColor={st.dark} />
-        </radialGradient>
-      </defs>
-      {/* Main 3D glass marble sphere */}
-      <circle cx="32" cy="32" r="28" fill={`url(#${gid})`} stroke={st.light} strokeWidth="1.2" strokeOpacity="0.55" />
-      {/* Internal crystal swirl / facet band */}
-      <path
-        d="M14 38 C22 24, 42 44, 50 26"
-        fill="none"
-        stroke={st.swirl}
-        strokeWidth="5"
-        strokeLinecap="round"
-        opacity="0.32"
-      />
-      <path
-        d="M18 44 A 22 22 0 0 0 50 34"
-        fill="none"
-        stroke={st.light}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        opacity="0.48"
-      />
-      {/* Glossy top-left studio light window */}
-      <ellipse
-        cx="23"
-        cy="20"
-        rx="10"
-        ry="5.5"
-        fill="#ffffff"
-        opacity="0.78"
-        transform="rotate(-32 23 20)"
-      />
-      <circle cx="16.5" cy="27.5" r="2.4" fill="#ffffff" opacity="0.72" />
-    </svg>
-  );
-}
-
-function findBallPath(grid: number[][], start: Pos, end: Pos): Pos[] | null {
-  const N = grid.length;
-  if (grid[end[0]][end[1]] !== 0) return null;
-  const vis = Array.from({ length: N }, () => Array(N).fill(false));
-  const parent = new Map<string, Pos>();
-  const q: Pos[] = [start];
-  vis[start[0]][start[1]] = true;
-
-  let head = 0;
-  while (head < q.length) {
-    const [r, c] = q[head++];
-    if (r === end[0] && c === end[1]) {
-      const path: Pos[] = [end];
-      let curKey = `${end[0]},${end[1]}`;
-      while (parent.has(curKey)) {
-        const p = parent.get(curKey)!;
-        path.push(p);
-        curKey = `${p[0]},${p[1]}`;
-      }
-      return path.reverse();
-    }
-    for (const [dr, dc] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ]) {
-      const nr = r + dr;
-      const nc = c + dc;
-      if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-      if (vis[nr][nc] || grid[nr][nc] !== 0) continue;
-      vis[nr][nc] = true;
-      parent.set(`${nr},${nc}`, [r, c]);
-      q.push([nr, nc]);
-    }
-  }
-  return null;
-}
-
-function findLines(grid: number[][], minLine: number): Set<string> {
-  const N = grid.length;
-  const matched = new Set<string>();
-  const dirs = [
-    [0, 1],
-    [1, 0],
-    [1, 1],
-    [1, -1],
-  ];
-  for (let r = 0; r < N; r++) {
-    for (let c = 0; c < N; c++) {
-      const k = grid[r][c];
-      if (!k) continue;
-      for (const [dr, dc] of dirs) {
-        const line: Pos[] = [[r, c]];
-        let nr = r + dr;
-        let nc = c + dc;
-        while (nr >= 0 && nr < N && nc >= 0 && nc < N && grid[nr][nc] === k) {
-          line.push([nr, nc]);
-          nr += dr;
-          nc += dc;
-        }
-        if (line.length >= minLine) {
-          for (const [lr, lc] of line) matched.add(`${lr},${lc}`);
-        }
-      }
-    }
-  }
-  return matched;
-}
-
-function pickUpcomingSpawns(rng: SeededRng, grid: number[][], colors: number, count = 3): SpawnItem[] {
-  const empty: Pos[] = [];
-  for (let r = 0; r < grid.length; r++) {
-    for (let c = 0; c < grid.length; c++) {
-      if (grid[r][c] === 0) empty.push([r, c]);
-    }
-  }
-  const picked = rng.shuffle(empty).slice(0, count);
-  return picked.map(([r, c]) => ({ r, c, color: rng.int(1, colors + 1) }));
-}
-
-export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Props) {
+export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: ColorLinesGameProps) {
   const { seed, size = 9, colors = 7, minLine = 5, targetScore = null } = config;
   const rngRef = useRef(createRng(seed));
 
@@ -216,7 +23,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
   const [selected, setSelected] = useState<Pos | null>(null);
   const [blockedCell, setBlockedCell] = useState<string | null>(null);
   const [animating, setAnimating] = useState(false);
-  const [flyingBall, setFlyingBall] = useState<{ r: number; c: number; color: number } | null>(null);
+  const [flyingBall, setFlyingBall] = useState<FlyingBall | null>(null);
   const [poppingKeys, setPoppingKeys] = useState<Set<string>>(new Set());
   const [spawnedKeys, setSpawnedKeys] = useState<Set<string>>(new Set());
   const [score, setScore] = useState(0);
@@ -289,7 +96,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
   }
 
   function finishTurnAfterMove(boardAfterMove: number[][]) {
-    // Kiem tra co tao thanh hang >= minLine sau khi di chuyen khong
+    // Kiểm tra có tạo thành hàng >= minLine sau khi di chuyển không
     const matched = findLines(boardAfterMove, minLine);
     if (matched.size > 0) {
       setPoppingKeys(matched);
@@ -301,7 +108,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
         }
         setPoppingKeys(new Set());
         setGrid(cleared);
-        // Giu nguyen 3 vien spawn cho luot sau khi da an diem
+        // Giữ nguyên 3 viên spawn cho lượt sau khi đã ăn điểm
         const updatedSpawns = spawns.map((sp) => {
           if (cleared[sp.r][sp.c] === 0) return sp;
           const alt = pickUpcomingSpawns(rngRef.current, cleared, colors, 1)[0];
@@ -314,7 +121,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
       return;
     }
 
-    // Khong an diem -> moc 3 vien bi du bao len ban voi hieu ung spawn
+    // Không ăn điểm -> mọc 3 viên bi dự báo lên bàn với hiệu ứng spawn
     const withSpawns = boardAfterMove.map((row) => row.slice());
     const freshSet = new Set<string>();
     for (const sp of spawns) {
@@ -359,7 +166,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
 
     schedule(() => setSpawnedKeys(new Set()), 300);
 
-    // Kiem tra het o trong
+    // Kiểm tra hết ô trống
     const hasEmpty = withSpawns.some((row) => row.some((cell) => cell === 0));
     if (!hasEmpty) {
       setGameOver(true);
@@ -393,7 +200,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
     setSelected(null);
     setAnimating(true);
 
-    // Nhac vien bi khoi o xuat phat va luot muot 60fps bang requestAnimationFrame doc theo duong BFS
+    // Nhấc viên bi khỏi ô xuất phát và lướt mượt 60fps bằng requestAnimationFrame dọc theo đường BFS
     const baseGrid = grid.map((row) => row.slice());
     baseGrid[path[0][0]][path[0][1]] = 0;
     setGrid(baseGrid);
@@ -441,125 +248,26 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Pr
     return m;
   }, [spawns]);
 
-  const pct = targetScore != null ? Math.min(100, Math.round((score / targetScore) * 100)) : null;
-
   return (
     <div className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
-      {/* Top Line 98 HUD */}
-      <div className="w-full max-w-[440px] flex items-center justify-between gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 text-xs">
-        <div>
-          <div className="text-[10px] uppercase tracking-wider text-slate-400">
-            {targetScore != null ? `Mục tiêu (${pct}%)` : 'Điểm Line 98'}
-          </div>
-          <div className="font-mono text-xl font-extrabold text-cyan-300">
-            {score}
-            {targetScore != null && <span className="text-xs text-slate-400 font-normal">/{targetScore}</span>}
-          </div>
-        </div>
+      <ColorLinesHud score={score} targetScore={targetScore} spawns={spawns} />
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-slate-400">Sắp ra:</span>
-          <div className="flex items-center gap-1.5 bg-slate-950 rounded-xl px-2.5 py-1.5 border border-slate-800">
-            {spawns.map((sp, i) => (
-              <div key={i} className="w-5 h-5 flex items-center justify-center">
-                <BallOrb color={sp.color} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 9x9 Line 98 Board - fixed uniform rows & cols */}
-      <div className="relative w-full max-w-[460px] aspect-square rounded-2xl bg-[#0d1424] border-2 border-slate-700/80 p-1.5 sm:p-2 shadow-2xl">
-        <div className="relative w-full h-full">
-          <div
-            className="w-full h-full grid gap-[2px] sm:gap-[3px]"
-            style={{
-              gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
-            }}
-          >
-            {grid.map((row, r) =>
-              row.map((val, c) => {
-                const key = `${r},${c}`;
-                const isSel = selected?.[0] === r && selected?.[1] === c;
-                const isBlocked = blockedCell === key;
-                const isPopping = poppingKeys.has(key);
-                const isSpawning = spawnedKeys.has(key);
-                const previewColor = val === 0 ? spawnMap.get(key) : undefined;
-
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={disabled || gameOver}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      handleCellPress(r, c);
-                    }}
-                    className={`w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center touch-manipulation cursor-pointer transition-colors duration-150 ${
-                      isBlocked
-                        ? 'bg-rose-500/35 border border-rose-400 animate-shake'
-                        : isSel
-                          ? 'bg-cyan-500/25 border border-cyan-300 shadow-[inset_0_0_12px_rgba(34,211,238,0.4)]'
-                          : 'bg-gradient-to-b from-[#1e2943] to-[#131b2e] hover:from-[#263556] border border-slate-700/60 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6),0_1px_0_rgba(255,255,255,0.06)]'
-                    }`}
-                  >
-                    {val > 0 ? (
-                      <BallOrb
-                        color={val}
-                        bouncing={isSel}
-                        popping={isPopping}
-                        spawning={isSpawning}
-                      />
-                    ) : previewColor ? (
-                      <BallOrb color={previewColor} small />
-                    ) : null}
-                  </button>
-                );
-              }),
-            )}
-          </div>
-
-          {/* Floating 60fps gliding ball */}
-          {flyingBall && (
-            <div
-              style={{
-                left: `${(flyingBall.c / size) * 100}%`,
-                top: `${(flyingBall.r / size) * 100}%`,
-                width: `${100 / size}%`,
-                height: `${100 / size}%`,
-              }}
-              className="absolute pointer-events-none flex items-center justify-center z-20 will-change-transform"
-            >
-              <BallOrb color={flyingBall.color} />
-            </div>
-          )}
-        </div>
-
-        {scorePop && (
-          <div className="absolute top-6 left-1/2 px-3.5 py-1 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-mono font-extrabold text-sm shadow-[0_0_20px_rgba(52,211,153,0.75)] pointer-events-none animate-float-badge">
-            {scorePop}
-          </div>
-        )}
-
-        {gameOver && (
-          <div className="absolute inset-0 rounded-2xl bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
-            {targetScore != null && score >= targetScore ? (
-              <>
-                <Sparkles className="w-9 h-9 text-emerald-400 mb-2" />
-                <div className="text-lg font-extrabold text-emerald-300">HOÀN THÀNH LINE 98!</div>
-                <div className="text-xs text-slate-200 mt-1">Đạt {score} điểm</div>
-              </>
-            ) : (
-              <>
-                <div className="text-xl font-extrabold text-rose-400">HẾT Ô TRỐNG!</div>
-                <div className="text-xs text-slate-300 mt-1">Điểm đạt được: {score}</div>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      <ColorLinesBoard
+        size={size}
+        grid={grid}
+        selected={selected}
+        blockedCell={blockedCell}
+        poppingKeys={poppingKeys}
+        spawnedKeys={spawnedKeys}
+        spawnMap={spawnMap}
+        flyingBall={flyingBall}
+        scorePop={scorePop}
+        gameOver={gameOver}
+        score={score}
+        targetScore={targetScore}
+        disabled={disabled}
+        onCellPress={handleCellPress}
+      />
 
       <p className="text-[11px] text-slate-400 text-center">
         Chạm bi để chọn, chạm ô trống có đường thông để di chuyển. Xếp {minLine}+ bi cùng màu thẳng hàng ngang, dọc hoặc chéo để ăn điểm!

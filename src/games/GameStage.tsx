@@ -5,27 +5,7 @@ import { socketClient } from '../lib/socket';
 import { formatServerError } from '../lib/errors';
 import { RoundTimer } from '../components/ServerClock';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
-import { TapFastGame } from './TapFastGame';
-import { JigsawGame } from './JigsawGame';
-import { PikachuGame } from './PikachuGame';
-import { TetrisGame } from './TetrisGame';
-import { WaterSortGame } from './WaterSortGame';
-import { MinesweeperGame } from './MinesweeperGame';
-import { SudokuGame } from './SudokuGame';
-import { MathBlitzGame } from './MathBlitzGame';
-import { SokobanGame } from './SokobanGame';
-import { UnblockMeGame } from './UnblockMeGame';
-import { ColumnsGame } from './ColumnsGame';
-import { ConnectDotsGame } from './ConnectDotsGame';
-import { FlowFreeGame } from './FlowFreeGame';
-import { MemoryMatchGame } from './MemoryMatchGame';
-import { ColorLinesGame } from './ColorLinesGame';
-import { TripleTileGame } from './TripleTileGame';
-import { NutsBoltsGame } from './NutsBoltsGame';
-import { SpotDiffGame } from './SpotDiffGame';
-import { BubbleShooterGame } from './BubbleShooterGame';
-import { PipeConnectGame } from './PipeConnectGame';
-import { GenericGame } from './GenericGame';
+import { GAME_COMPONENTS } from './gameRegistry';
 
 interface Props {
   round: PublicRound;
@@ -70,7 +50,7 @@ export function GameStage({
       if (finishedRef.current || !me.participating) return;
 
       const now = Date.now();
-      // Bao dam >= 380ms giua cac lan gui de khong bi server bo qua (minProgressMs=300)
+      // Bảo đảm >= 380ms giữa các lần gửi để không bị server bỏ qua (minProgressMs=300)
       if (now - lastProgressSentAt.current < 380) return;
       lastProgressSentAt.current = now;
       socketClient.socket?.emit('player:progress', {
@@ -82,7 +62,7 @@ export function GameStage({
     [me.participating],
   );
 
-  // Gui nhip tim progress moi 800ms neu co diem moi chua gui
+  // Gửi nhịp tim progress mỗi 800ms nếu có điểm mới chưa gửi
   useEffect(() => {
     if (!me.participating || localFinished) return;
     const id = setInterval(() => {
@@ -118,7 +98,7 @@ export function GameStage({
     [me.participating, onFinishedLocal],
   );
 
-  // Tu dong nop bai ngay khi het gio theo dong ho server
+  // Tự động nộp bài ngay khi hết giờ theo đồng hồ server
   useEffect(() => {
     if (!me.participating || localFinished) return;
     const check = () => {
@@ -156,213 +136,22 @@ export function GameStage({
 
     const cfg = round.config as Record<string, unknown>;
     const roundKey = `${round.index}-${round.startAt}-${String(cfg.seed ?? '')}`;
-    switch (round.game) {
-      case 'tapfast':
-        return <TapFastGame key={roundKey} disabled={disabled} onScoreChange={sendProgress} onFinish={handleFinish} />;
-      case 'jigsaw':
-        return (
-          <JigsawGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof JigsawGame>[0]['config']}
-            startAt={round.startAt}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'pikachu':
-        return (
-          <PikachuGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof PikachuGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'tetris':
-        return (
-          <TetrisGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof TetrisGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'watersort':
-        return (
-          <WaterSortGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof WaterSortGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'minesweeper':
-        return (
-          <MinesweeperGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof MinesweeperGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'sudoku':
-        return (
-          <SudokuGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof SudokuGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'mathblitz':
-        return (
-          <MathBlitzGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof MathBlitzGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'sokoban':
-        return (
-          <SokobanGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof SokobanGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'unblockme':
-        return (
-          <UnblockMeGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof UnblockMeGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'columns':
-        return (
-          <ColumnsGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof ColumnsGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'connectdots':
-        return (
-          <ConnectDotsGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof ConnectDotsGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'flowfree':
-        return (
-          <FlowFreeGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof FlowFreeGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'memorymatch':
-        return (
-          <MemoryMatchGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof MemoryMatchGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'colorlines':
-        return (
-          <ColorLinesGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof ColorLinesGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'tripletile':
-        return (
-          <TripleTileGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof TripleTileGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'nutsbolts':
-        return (
-          <NutsBoltsGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof NutsBoltsGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'spotdiff':
-        return (
-          <SpotDiffGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof SpotDiffGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'bubbleshooter':
-        return (
-          <BubbleShooterGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof BubbleShooterGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'pipeconnect':
-        return (
-          <PipeConnectGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof PipeConnectGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      case 'generic':
-        return (
-          <GenericGame
-            key={roundKey}
-            config={cfg as unknown as Parameters<typeof GenericGame>[0]['config']}
-            disabled={disabled}
-            onScoreChange={sendProgress}
-            onFinish={handleFinish}
-          />
-        );
-      default:
-        return <div className="p-8 text-center text-slate-400">Plugin game "{round.game}" chưa có giao diện.</div>;
+    const GameComponent = GAME_COMPONENTS[round.game];
+
+    if (!GameComponent) {
+      return <div className="p-8 text-center text-slate-400">Plugin game "{round.game}" chưa có giao diện.</div>;
     }
+
+    return (
+      <GameComponent
+        key={roundKey}
+        config={cfg}
+        startAt={round.startAt}
+        disabled={disabled}
+        onScoreChange={sendProgress}
+        onFinish={handleFinish}
+      />
+    );
   };
 
   const roundRuleLabel =
@@ -376,7 +165,7 @@ export function GameStage({
 
   return (
     <div className="max-w-[1440px] mx-auto px-2 sm:px-5 pt-8 sm:pt-10 pb-6 space-y-3">
-      {/* Compact Mobile Round + Timer Bar (an tren Desktop vi da nam ben phai) */}
+      {/* Compact Mobile Round + Timer Bar (ẩn trên Desktop vì đã nằm bên phải) */}
       <div className="lg:hidden glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
