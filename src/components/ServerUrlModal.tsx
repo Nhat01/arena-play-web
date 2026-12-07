@@ -21,14 +21,14 @@ export function ServerUrlModal({
           <Server className="w-5 h-5 text-cyan-400" /> Địa chỉ Backend Server
         </div>
         <p className="text-xs text-slate-400">
-          Mặc định kết nối tới <code className="text-cyan-300">VITE_SERVER_URL</code> hoặc{' '}
-          <code className="text-cyan-300">http://localhost:3000</code>. Bạn có thể đổi sang URL deploy thực tế.
+          Mặc định kết nối trực tiếp tới máy chủ tích hợp (<code className="text-cyan-300">same-origin</code>) hoặc{' '}
+          <code className="text-cyan-300">VITE_SERVER_URL</code>. Bạn có thể đổi sang URL backend khác nếu cần.
         </p>
         <input
           type="url"
           value={serverUrlInput}
           onChange={(e) => onChangeServerUrl(e.target.value)}
-          placeholder="http://localhost:3000"
+          placeholder={typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}
           className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white font-mono"
         />
         <div className="flex justify-end gap-2">

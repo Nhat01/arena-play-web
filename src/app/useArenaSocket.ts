@@ -30,6 +30,7 @@ interface UseArenaSocketOptions {
   setBannerAlert: Dispatch<SetStateAction<string | null>>;
   setRooms: Dispatch<SetStateAction<RoomSummary[]>>;
   setAdminSnapshot: Dispatch<SetStateAction<AdminSnapshot | null>>;
+  onSocketConnected?: () => void;
 }
 
 /** Gắn toàn bộ listener socket của phòng chơi và quản trị vào vòng đời App. */
@@ -44,12 +45,14 @@ export function useArenaSocket({
   setBannerAlert,
   setRooms,
   setAdminSnapshot,
+  onSocketConnected,
 }: UseArenaSocketOptions) {
   useEffect(() => {
     const socket = socketClient.connect(getServerUrl());
 
     const onConnect = async () => {
       setConnected(true);
+      onSocketConnected?.();
       await socketClient.syncClock();
       const cfg = await socketClient.emitAck<{ ok: boolean } & AuthConfig>('auth:config');
       if (cfg?.ok) {
@@ -116,6 +119,11 @@ export function useArenaSocket({
           payload.phase === 'countdown' || payload.phase === 'playing'
             ? prev.me.status === 'active'
             : prev.me.participating;
+        const nextRoundStatus = participating
+          ? 'playing'
+          : prev.me.status === 'eliminated'
+            ? 'eliminated_earlier'
+            : 'spectating';
         return {
           ...prev,
           serverNow: payload.serverNow,
@@ -128,7 +136,7 @@ export function useArenaSocket({
             finished: false,
             roundScore: 0,
             participating,
-            roundStatus: participating ? 'playing' : prev.me.roundStatus,
+            roundStatus: nextRoundStatus,
           },
         };
       });

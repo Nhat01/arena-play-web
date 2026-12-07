@@ -20,7 +20,12 @@ export type PlayerFilter = 'all' | 'active' | 'eliminated' | 'flagged';
 
 interface UseAdminControllerArgs {
   snapshot: AdminSnapshot | null;
-  onLoggedIn: (data: { games: GameCatalogItem[]; rooms: RoomSummary[]; adminToken?: string }) => void;
+  onLoggedIn: (data: {
+    games: GameCatalogItem[];
+    rooms: RoomSummary[];
+    adminToken?: string;
+    provider?: 'google' | 'secret';
+  }) => void;
   onSelectSnapshot: (snap: AdminSnapshot | null) => void;
 }
 
@@ -77,7 +82,7 @@ export function useAdminController({
       return;
     }
     toast.success('Đã đăng nhập Admin!');
-    onLoggedIn({ games: res.games, rooms: res.rooms, adminToken: res.adminToken });
+    onLoggedIn({ games: res.games, rooms: res.rooms, adminToken: res.adminToken, provider: 'secret' });
   }
 
   async function handleGoogleAdmin(idToken: string) {
@@ -98,7 +103,7 @@ export function useAdminController({
       return;
     }
     toast.success('Đã đăng nhập Admin!');
-    onLoggedIn({ games: res.games, rooms: res.rooms, adminToken: res.adminToken });
+    onLoggedIn({ games: res.games, rooms: res.rooms, adminToken: res.adminToken, provider: 'google' });
   }
 
   const runAction: RunAction = async (event, payload, successMsg) => {

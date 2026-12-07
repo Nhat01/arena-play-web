@@ -1,9 +1,12 @@
 import { io, Socket } from 'socket.io-client';
 
-const DEFAULT_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
+const DEFAULT_URL =
+  import.meta.env.VITE_SERVER_URL ||
+  (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
 const SERVER_URL_STORAGE = 'arenaplay_server_url';
 const PLAYER_SESSION_STORAGE = 'arenaplay_player_session';
 const REFRESH_AUTH_STORAGE = 'arenaplay_refresh_auth';
+const ADMIN_TOKEN_STORAGE = 'arenaplay_admin_token';
 const SAVED_ROUNDS_STORAGE = 'arenaplay_saved_rounds';
 
 export interface SavedPlayerSession {
@@ -95,6 +98,31 @@ export function clearRefreshAuth(): void {
   }
 }
 
+export function loadAdminToken(): string | null {
+  try {
+    const raw = localStorage.getItem(ADMIN_TOKEN_STORAGE);
+    return raw && raw.length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAdminToken(token: string): void {
+  try {
+    localStorage.setItem(ADMIN_TOKEN_STORAGE, token);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearAdminToken(): void {
+  try {
+    localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+  } catch {
+    // ignore
+  }
+}
+
 export function saveSavedRoundsTemplate(rounds: unknown[]): void {
   try {
     localStorage.setItem(SAVED_ROUNDS_STORAGE, JSON.stringify(rounds));
@@ -134,7 +162,7 @@ class SocketClient {
     }
     this.currentUrl = url;
     this.socket = io(url, {
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
       autoConnect: true,
       reconnection: true,
       reconnectionDelay: 800,

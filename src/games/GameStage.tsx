@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Eye, ShieldCheck, AlertCircle } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, AlertCircle } from 'lucide-react';
 import type { MeRealtime, MeView, PublicRound, RoundLeaderboard } from '../types/game';
 import { socketClient } from '../lib/socket';
 import { formatServerError } from '../lib/errors';
 import { RoundTimer } from '../components/ServerClock';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
+import { SpectatorView } from '../components/SpectatorView';
 import { GAME_COMPONENTS } from './gameRegistry';
 
 interface Props {
@@ -119,19 +120,7 @@ export function GameStage({
 
   const renderGame = () => {
     if (!me.participating) {
-      return (
-        <div className="py-16 px-6 text-center space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-purple-500/15 border border-purple-500/30 text-purple-300 flex items-center justify-center mx-auto">
-            <Eye className="w-7 h-7" />
-          </div>
-          <h3 className="text-xl font-bold text-white">Chế độ Khán giả</h3>
-          <p className="text-sm text-slate-400 max-w-md mx-auto">
-            {me.status === 'eliminated'
-              ? 'Bạn đã bị loại ở vòng trước. Hãy theo dõi diễn biến bảng xếp hạng trực tiếp bên cạnh!'
-              : 'Bạn vào phòng khi vòng đang diễn ra. Bạn sẽ chính thức thi đấu từ vòng tiếp theo.'}
-          </p>
-        </div>
-      );
+      return <SpectatorView round={round} me={me} leaderboard={leaderboard} />;
     }
 
     const cfg = round.config as Record<string, unknown>;

@@ -5,6 +5,7 @@ import { GoogleSignInButton } from '../GoogleSignInButton';
 
 interface AdminLoginProps {
   connected: boolean;
+  resuming?: boolean;
   authConfig: AuthConfig;
   error: string | null;
   secret: string;
@@ -17,6 +18,7 @@ interface AdminLoginProps {
 
 export function AdminLogin({
   connected,
+  resuming = false,
   authConfig,
   error,
   secret,
@@ -63,6 +65,16 @@ export function AdminLogin({
           >
             <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Đang kết nối tới máy chủ, vui lòng chờ giây lát...</span>
+          </div>
+        )}
+
+        {connected && resuming && (
+          <div
+            role="status"
+            className="rounded-xl bg-indigo-500/15 border border-indigo-400/35 px-3.5 py-2.5 text-xs text-indigo-200 flex items-center gap-2"
+          >
+            <Shield className="w-4 h-4 text-indigo-300 shrink-0" />
+            <span>Đang khôi phục phiên Google Admin đã lưu...</span>
           </div>
         )}
 

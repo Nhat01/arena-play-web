@@ -10,8 +10,11 @@ import type {
   RoundLeaderboard,
 } from './types/game';
 import {
+  clearAdminToken,
   clearPlayerSession,
   getServerUrl,
+  loadAdminToken,
+  saveAdminToken,
   savePlayerSession,
   saveRefreshAuth,
   socketClient,
@@ -32,7 +35,8 @@ const ADMIN_PATH = (import.meta.env.VITE_ADMIN_PATH || '/host-portal-k9x2').repl
 
 export function App() {
   const initialQueryCode = new URLSearchParams(window.location.search).get('code') || '';
-  const initialMode = window.location.pathname.replace(/\/+$/, '') === ADMIN_PATH ? 'admin' : 'player';
+  const currentPath = window.location.pathname.replace(/\/+$/, '');
+  const initialMode = currentPath === ADMIN_PATH ? 'admin' : 'player';
 
   const [mode, setMode] = useState<'player' | 'admin'>(initialMode);
   const [connected, setConnected] = useState(false);
@@ -59,11 +63,16 @@ export function App() {
 
   // Admin state
   const [isAdmin, setIsAdmin] = useState(false);
+  const [resumingAdmin, setResumingAdmin] = useState(false);
+  const [connectSeq, setConnectSeq] = useState(0);
   const [games, setGames] = useState<GameCatalogItem[]>([]);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [adminSnapshot, setAdminSnapshot] = useState<AdminSnapshot | null>(null);
 
   const sessionRef = useRef<{ code: string; token: string } | null>(null);
+  const adminSessionTokenRef = useRef<string | null>(loadAdminToken());
+  const selectedAdminCodeRef = useRef<string | null>(null);
+  selectedAdminCodeRef.current = adminSnapshot?.code ?? null;
 
   useArenaSocket({
     socketRev,
@@ -76,7 +85,50 @@ export function App() {
     setBannerAlert,
     setRooms,
     setAdminSnapshot,
+    onSocketConnected: () => setConnectSeq((c) => c + 1),
   });
+
+  // Tự đăng nhập lại Admin khi kết nối/kết nối lại (lưu lâu dài nếu là Google Admin, trong bộ nhớ cho phiên hiện tại).
+  useEffect(() => {
+    if (!connected || connectSeq === 0) return;
+    const token = adminSessionTokenRef.current ?? loadAdminToken();
+    if (!token) return;
+    let cancelled = false;
+    setResumingAdmin(true);
+    (async () => {
+      const res = await socketClient.emitAck<{
+        ok: boolean;
+        games?: GameCatalogItem[];
+        rooms?: RoomSummary[];
+        provider?: 'google' | 'secret';
+      }>('admin:resume', { adminToken: token });
+      if (cancelled) return;
+      setResumingAdmin(false);
+      if (res?.ok && res.games && res.rooms) {
+        adminSessionTokenRef.current = token;
+        setIsAdmin(true);
+        setGames(res.games);
+        setRooms(res.rooms);
+        const selectedCode = selectedAdminCodeRef.current;
+        if (selectedCode) {
+          const sel = await socketClient.emitAck<{ ok: boolean; snapshot?: AdminSnapshot }>(
+            'admin:select',
+            { code: selectedCode },
+          );
+          if (!cancelled && sel?.ok && sel.snapshot) {
+            setAdminSnapshot(sel.snapshot);
+          }
+        }
+      } else {
+        clearAdminToken();
+        adminSessionTokenRef.current = null;
+        setIsAdmin(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [connected, connectSeq]);
 
   function handleJoined(data: {
     playerId: string;
@@ -126,6 +178,8 @@ export function App() {
     setShowServerModal(false);
     sessionRef.current = null;
     setRoomState(null);
+    clearAdminToken();
+    adminSessionTokenRef.current = null;
     setIsAdmin(false);
     setAdminSnapshot(null);
     socketClient.reconnectWithNewUrl(serverUrlInput);
@@ -183,17 +237,29 @@ export function App() {
         {mode === 'admin' ? (
           <AdminDashboard
             connected={connected}
+            resuming={resumingAdmin}
             authConfig={authConfig}
             isAdmin={isAdmin}
             games={games}
             rooms={rooms}
             snapshot={adminSnapshot}
-            onLoggedIn={({ games: g, rooms: r }) => {
+            onLoggedIn={({ games: g, rooms: r, adminToken, provider }) => {
               setIsAdmin(true);
               setGames(g);
               setRooms(r);
+              if (adminToken) {
+                adminSessionTokenRef.current = adminToken;
+                // Lưu token vào localStorage khi đăng nhập bằng Google Admin để lần sau không phải nhập mật khẩu.
+                if (provider === 'google') {
+                  saveAdminToken(adminToken);
+                } else {
+                  clearAdminToken();
+                }
+              }
             }}
             onLoggedOut={() => {
+              clearAdminToken();
+              adminSessionTokenRef.current = null;
               setIsAdmin(false);
               setAdminSnapshot(null);
             }}

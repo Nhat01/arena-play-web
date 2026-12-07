@@ -14,12 +14,18 @@ import { useAdminController } from './admin/useAdminController';
 
 interface Props {
   connected: boolean;
+  resuming?: boolean;
   authConfig: AuthConfig;
   isAdmin: boolean;
   games: GameCatalogItem[];
   rooms: RoomSummary[];
   snapshot: AdminSnapshot | null;
-  onLoggedIn: (data: { games: GameCatalogItem[]; rooms: RoomSummary[]; adminToken?: string }) => void;
+  onLoggedIn: (data: {
+    games: GameCatalogItem[];
+    rooms: RoomSummary[];
+    adminToken?: string;
+    provider?: 'google' | 'secret';
+  }) => void;
   onLoggedOut: () => void;
   onSelectSnapshot: (snap: AdminSnapshot | null) => void;
   onPlayAsHost: (code: string) => void;
@@ -28,6 +34,7 @@ interface Props {
 
 export function AdminDashboard({
   connected,
+  resuming = false,
   authConfig,
   isAdmin,
   games,
@@ -45,6 +52,7 @@ export function AdminDashboard({
     return (
       <AdminLogin
         connected={connected}
+        resuming={resuming}
         authConfig={authConfig}
         error={admin.error}
         secret={admin.secret}
