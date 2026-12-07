@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildBoard } from './generation';
 import type { MinesweeperGameProps } from './types';
 
@@ -149,6 +149,14 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
     }, 300);
   }
 
+  /** Chơi lại cùng bàn: giấu toàn bộ ô, gỡ cờ và xóa trạng thái nổ. */
+  const resetBoard = useCallback(() => {
+    if (disabled || won) return;
+    setRevealed(Array.from({ length: rows }, () => Array(cols).fill(false)));
+    setFlagged(Array.from({ length: rows }, () => Array(cols).fill(false)));
+    setExploded(null);
+  }, [disabled, won, rows, cols]);
+
   return {
     mineGrid,
     adjGrid,
@@ -165,5 +173,6 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
     clearLongPress,
     handleCellClick,
     toggleFlag,
+    resetBoard,
   };
 }

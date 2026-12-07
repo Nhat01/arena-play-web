@@ -33,7 +33,7 @@ export const PRESET_TABLES: Record<string, Record<DifficultyKey, PresetData>> = 
     normal: { durationSec: 150, options: { colors: 6, emptyTubes: 2, tubeCapacity: 4 } },
     medium: { durationSec: 180, options: { colors: 8, emptyTubes: 2, tubeCapacity: 4 } },
     hard: { durationSec: 240, options: { colors: 10, emptyTubes: 2, tubeCapacity: 4 } },
-    extreme: { durationSec: 300, options: { colors: 12, emptyTubes: 1, tubeCapacity: 4 } },
+    extreme: { durationSec: 300, options: { colors: 12, emptyTubes: 2, tubeCapacity: 5 } },
   },
   minesweeper: {
     easy: { durationSec: 120, options: { rows: 8, cols: 8, mines: 8 } },

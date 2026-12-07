@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { parseBlocks, selectLevels } from './unblock/levels';
 import { UnblockBoard } from './unblock/UnblockBoard';
 import { UnblockToolbar } from './unblock/UnblockToolbar';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import type { BlockItem, UnblockDrag, UnblockMeGameProps } from './unblock/types';
 
 export function UnblockMeGame({ config, disabled, onScoreChange, onFinish }: UnblockMeGameProps) {
@@ -31,6 +32,14 @@ export function UnblockMeGame({ config, disabled, onScoreChange, onFinish }: Unb
   const levelSolved = targetBlock?.isTarget && targetBlock.c === 4;
   const clearedCount = levelIdx + (levelSolved ? 1 : 0);
   const wonAll = clearedCount >= totalLevels && levelSolved;
+
+  const restartLevel = useCallback(() => {
+    if (disabled || levelSolved) return;
+    setBlocks(parseBlocks(selectedLevels[levelIdx]));
+    setMoves(0);
+  }, [disabled, levelSolved, selectedLevels, levelIdx]);
+
+  useGameHotkeys({ KeyR: restartLevel });
 
   useEffect(() => {
     const partial = targetBlock ? targetBlock.c / 4 : 0;
@@ -92,10 +101,7 @@ export function UnblockMeGame({ config, disabled, onScoreChange, onFinish }: Unb
         moves={moves}
         disabled={disabled}
         levelSolved={!!levelSolved}
-        onRestart={() => {
-          setBlocks(parseBlocks(selectedLevels[levelIdx]));
-          setMoves(0);
-        }}
+        onRestart={restartLevel}
       />
 
       <UnblockBoard

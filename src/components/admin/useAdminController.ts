@@ -14,6 +14,7 @@ import { formatServerError } from '../../lib/errors';
 import { toast } from '../Toast';
 import { useConfirm } from '../ConfirmDialog';
 import type { RunAction } from './types';
+import { generateRandomRoomPin } from './utils';
 
 export type PlayerFilter = 'all' | 'active' | 'eliminated' | 'flagged';
 
@@ -39,6 +40,7 @@ export function useAdminController({
   const [newCode, setNewCode] = useState('');
   const [newMaxPlayers, setNewMaxPlayers] = useState(200);
   const [creating, setCreating] = useState(false);
+  const [roomSearch, setRoomSearch] = useState('');
 
   // Điều khiển phòng
   const [countdownSec, setCountdownSec] = useState(5);
@@ -46,6 +48,15 @@ export function useAdminController({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<PlayerFilter>('all');
   const [copiedCode, setCopiedCode] = useState<'code' | 'link' | null>(null);
+
+  const hasSavedTemplate = useMemo(() => {
+    const saved = loadSavedRoundsTemplate<AdminRoundConfig>();
+    return !!(saved && saved.length > 0);
+  }, [snapshot]);
+
+  function handleRollCode() {
+    setNewCode(generateRandomRoomPin());
+  }
 
   async function handleSecretLogin(e: FormEvent) {
     e.preventDefault();
@@ -92,7 +103,10 @@ export function useAdminController({
 
   const runAction: RunAction = async (event, payload, successMsg) => {
     setError(null);
-    const res = await socketClient.emitAck<{ ok: boolean; error?: string; csv?: string }>(event, payload);
+    const res = await socketClient.emitAck<{ ok: boolean; error?: string; csv?: string }>(
+      event,
+      payload,
+    );
     if (!res.ok) {
       const msg = formatServerError(res.error);
       setError(msg);
@@ -143,7 +157,11 @@ export function useAdminController({
 
   async function handleSelectRoom(code: string) {
     setError(null);
-    const res = await socketClient.emitAck<{ ok: boolean; error?: string; snapshot?: AdminSnapshot }>('admin:select', {
+    const res = await socketClient.emitAck<{
+      ok: boolean;
+      error?: string;
+      snapshot?: AdminSnapshot;
+    }>('admin:select', {
       code,
     });
     if (!res.ok || !res.snapshot) {
@@ -158,7 +176,8 @@ export function useAdminController({
   async function handleCloseRoom(code: string) {
     const ok = await confirm({
       title: `Đóng phòng ${code}?`,
-      description: 'Toàn bộ người chơi trong phòng sẽ bị ngắt kết nối và không thể vào lại bằng mã này.',
+      description:
+        'Toàn bộ người chơi trong phòng sẽ bị ngắt kết nối và không thể vào lại bằng mã này.',
       confirmLabel: 'Đóng phòng',
       cancelLabel: 'Giữ lại',
       tone: 'danger',
@@ -231,6 +250,10 @@ export function useAdminController({
     newMaxPlayers,
     setNewMaxPlayers,
     creating,
+    roomSearch,
+    setRoomSearch,
+    hasSavedTemplate,
+    handleRollCode,
     countdownSec,
     setCountdownSec,
     tab,

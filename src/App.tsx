@@ -39,7 +39,7 @@ export function App() {
   const [serverUrlInput, setServerUrlInput] = useState(() => getServerUrl());
   const [showServerModal, setShowServerModal] = useState(false);
 
-  const [authConfig, setAuthConfig] = useState<AuthConfig>({ google: null, quick: true });
+  const [authConfig, setAuthConfig] = useState<AuthConfig>({ google: null, quick: false });
 
   // Player state
   const [roomState, setRoomState] = useState<PlayerRoomState | null>(null);

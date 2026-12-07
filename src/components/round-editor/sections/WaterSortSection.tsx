@@ -21,12 +21,11 @@ export function WaterSortSection({ draft: d, disabled, updateOption }: ConfigSec
         />
         <SegmentedChoices
           label="Số ống trống"
-          hint="1 - 3 ống"
+          hint="2 - 3 ống"
           compact
           value={String(emptyTubes)}
           disabled={disabled}
           options={[
-            { value: '1', label: '1 ống' },
             { value: '2', label: '2 ống' },
             { value: '3', label: '3 ống' },
           ]}

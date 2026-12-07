@@ -5,8 +5,8 @@ import { GoogleSignInButton } from '../GoogleSignInButton';
 
 interface LoginPanelProps {
   authConfig: AuthConfig;
-  authTab: 'quick' | 'google';
-  onAuthTabChange: (tab: 'quick' | 'google') => void;
+  authTab: 'google' | 'quick';
+  onAuthTabChange: (tab: 'google' | 'quick') => void;
   initialCode: string;
   connected: boolean;
   name: string;
@@ -57,21 +57,6 @@ export function LoginPanel({
         <div className="grid grid-cols-2 rounded-2xl bg-slate-900/90 p-1 border border-slate-800">
           <button
             type="button"
-            disabled={!authConfig.quick}
-            onClick={() => {
-              onAuthTabChange('quick');
-              onClearError();
-            }}
-            className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-40 ${
-              authTab === 'quick'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Đăng nhập nhanh
-          </button>
-          <button
-            type="button"
             disabled={!authConfig.google}
             onClick={() => {
               onAuthTabChange('google');
@@ -85,6 +70,22 @@ export function LoginPanel({
           >
             Đăng nhập Google
           </button>
+          <button
+            type="button"
+            disabled={!authConfig.quick}
+            onClick={() => {
+              onAuthTabChange('quick');
+              onClearError();
+            }}
+            className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-40 ${
+              authTab === 'quick'
+                ? 'bg-indigo-600 text-white shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Đăng nhập nhanh
+          </button>
+          
         </div>
       )}
 

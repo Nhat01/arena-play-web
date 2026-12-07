@@ -4,6 +4,7 @@ import { createRng } from '../shared/rng';
 import { PipeBoard } from './pipeconnect/PipeBoard';
 import { PipeHud } from './pipeconnect/PipeHud';
 import { generatePipeLevel, traceWater } from './pipeconnect/pipe';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import type { PipeConnectGameProps, PipeTile } from './pipeconnect/types';
 
 export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: PipeConnectGameProps) {
@@ -77,6 +78,14 @@ export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: P
     [disabled, flow.connected],
   );
 
+  const resetLevel = useCallback(() => {
+    if (disabled || flow.connected || finishedRef.current) return;
+    const level = levels[levelIdx] ?? levels[0];
+    setTiles(level.tiles.map((row) => row.map((t) => ({ ...t }))));
+  }, [disabled, flow.connected, levels, levelIdx]);
+
+  useGameHotkeys({ KeyR: resetLevel });
+
   return (
     <div className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
       <PipeHud levelIdx={levelIdx} totalLevels={totalLevels} />
@@ -94,6 +103,7 @@ export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: P
 
       <p className="text-[11px] text-slate-400 text-center">
         Chạm vào các đoạn ống để xoay 90°, dẫn dòng nước xanh từ van <strong>VÀO</strong> bên trái sang bể <strong>RA</strong> bên phải.
+        {' '}Nhấn <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono text-slate-300">R</kbd> để xoay lại từ đầu màn.
       </p>
 
       {wonAll && (

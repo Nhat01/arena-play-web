@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import { JIGSAW_PRESETS } from './jigsawPresets';
 import { DragPreview } from './jigsaw/DragPreview';
 import { JigsawBoard } from './jigsaw/JigsawBoard';
@@ -107,6 +108,20 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
     });
   }
 
+  const shuffleTray = useCallback(() => {
+    if (disabled) return;
+    const rng = createRng(Date.now() ^ effectiveSeed);
+    setTrayOrder((prev) => rng.shuffle(prev));
+  }, [disabled, effectiveSeed]);
+
+  useGameHotkeys({
+    KeyR: shuffleTray,
+    KeyG: () => {
+      if (!disabled) setShowGhost((v) => !v);
+    },
+    KeyF: returnLooseToTray,
+  });
+
   const orderedBoardIds = useMemo(() => {
     const keys = Object.keys(boardPieces).map(Number);
     const zMap = new Map(zOrder.map((id, idx) => [id, idx]));
@@ -164,10 +179,7 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
           trayFilter={trayFilter}
           draggingSet={draggingSet}
           onFilterChange={setTrayFilter}
-          onShuffle={() => {
-            const rng = createRng(Date.now() ^ effectiveSeed);
-            setTrayOrder((prev) => rng.shuffle(prev));
-          }}
+          onShuffle={shuffleTray}
           onTrayPiecePointerDown={handleTrayPiecePointerDown}
         />
       </div>

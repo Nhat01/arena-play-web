@@ -19,6 +19,8 @@ export interface PourAnim {
   fromIdx: number;
   toIdx: number;
   colorId: number;
+  pouredCount: number;
+  prevDstLen: number;
   dx: number;
   dy: number;
   tiltDeg: number;
@@ -26,6 +28,7 @@ export interface PourAnim {
   sy: number;
   ex: number;
   ey: number;
-  active: boolean;
+  /** move: ống bay tới & nghiêng; pour: tia nước chảy & mực nước dâng/cạn; return: ống bay về chỗ cũ. */
+  stage: 'move' | 'pour' | 'return';
   nextTubes: Tube[];
 }

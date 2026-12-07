@@ -42,13 +42,17 @@ export function JigsawToolbar({
           disabled={disabled}
           onClick={onReturnLoose}
           className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-          title="Thu các mảnh chưa liên kết về khay"
+          title="Thu các mảnh chưa liên kết về khay (phím F)"
         >
           <Undo2 className="w-3.5 h-3.5" /> Gom mảnh lẻ
+          <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+            F
+          </kbd>
         </button>
         <button
           type="button"
           onClick={onToggleGhost}
+          title="Bật/tắt nền mờ (phím G)"
           className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
             showGhost
               ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-200'
@@ -56,6 +60,9 @@ export function JigsawToolbar({
           }`}
         >
           <Grid className="w-3.5 h-3.5" /> Nền mờ
+          <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+            G
+          </kbd>
         </button>
         <button
           type="button"

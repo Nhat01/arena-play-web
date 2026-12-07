@@ -5,6 +5,7 @@ import { VARIANT_LABEL } from './flowfree/constants';
 import { FlowBoard } from './flowfree/FlowBoard';
 import { FlowToolbar } from './flowfree/FlowToolbar';
 import { buildCubeGeometry } from './flowfree/geometry';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import {
   ballRadiusFor,
   cellFromPoint,
@@ -101,6 +102,17 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
   const levelDone = connectedPairs === level.pairs.length;
   const clearedCount = levelIdx + (levelDone ? 1 : 0);
   const wonAll = levelDone && clearedCount >= totalLevels;
+
+  const clearBoard = useCallback(() => {
+    if (disabled || levelDone) return;
+    setPaths({});
+    setDrawingColor(null);
+  }, [disabled, levelDone]);
+
+  useGameHotkeys({
+    KeyR: clearBoard,
+    Escape: () => setDrawingColor(null),
+  });
 
   useEffect(() => {
     const prog = Math.min(
@@ -205,10 +217,7 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
         disabled={disabled}
         levelDone={levelDone}
         onRotateCube={() => setCubeYaw((y) => (y + 1) % 3)}
-        onClear={() => {
-          setPaths({});
-          setDrawingColor(null);
-        }}
+        onClear={clearBoard}
       />
 
       {/* Board */}

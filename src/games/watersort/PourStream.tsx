@@ -4,6 +4,8 @@ import type { PourAnim } from './types';
 /** Tia nước rót từ ống nguồn sang ống đích. */
 export function PourStream({ pourAnim }: { pourAnim: PourAnim | null }) {
   if (!pourAnim) return null;
+  // Chỉ hiện tia nước trong giai đoạn 'pour' (ống đã bay tới và bắt đầu rót).
+  const isPouring = pourAnim.stage === 'pour';
   const pal = LIQUID_PALETTE[(pourAnim.colorId - 1) % LIQUID_PALETTE.length];
   const midX = (pourAnim.sx + pourAnim.ex) / 2;
   const midY = pourAnim.sy + (pourAnim.ey - pourAnim.sy) * 0.35;
@@ -22,13 +24,13 @@ export function PourStream({ pourAnim }: { pourAnim: PourAnim | null }) {
         d={pathD}
         fill="none"
         stroke="url(#pour-stream)"
-        strokeWidth={pourAnim.active ? 8 : 1}
+        strokeWidth={isPouring ? 8 : 1}
         strokeLinecap="round"
-        opacity={pourAnim.active ? 0.92 : 0}
+        opacity={isPouring ? 0.92 : 0}
         style={{ transition: 'opacity 140ms ease, stroke-width 180ms ease' }}
       />
       {/* Dòng chảy chuyển động liên tục bên trong tia nước */}
-      {pourAnim.active && (
+      {isPouring && (
         <path
           d={pathD}
           fill="none"
@@ -41,7 +43,7 @@ export function PourStream({ pourAnim }: { pourAnim: PourAnim | null }) {
         />
       )}
       {/* Bọt nước & lóe sáng tại điểm chạm */}
-      {pourAnim.active && (
+      {isPouring && (
         <>
           <ellipse cx={pourAnim.ex} cy={pourAnim.ey} rx="12" ry="4" fill={pal.light} opacity="0.8" />
           <circle cx={pourAnim.ex - 5} cy={pourAnim.ey - 6} r="2.2" fill={pal.light} opacity="0.85" />

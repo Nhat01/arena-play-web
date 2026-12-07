@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import { toast } from '../components/Toast';
 import { PikachuBoard } from './pikachu/PikachuBoard';
 import {
@@ -55,6 +56,10 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
       onFinish({ score: totalPairs });
     }
   }, [matchedPairs, totalPairs, disabled, onScoreChange, onFinish]);
+
+  useGameHotkeys({
+    Escape: () => setSelected(null),
+  });
 
   function handleCellPress(r: number, c: number) {
     if (disabled || grid[r][c] === 0) return;

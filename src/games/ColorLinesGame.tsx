@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRng } from '../shared/rng';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import { ColorLinesBoard } from './colorlines/ColorLinesBoard';
 import { ColorLinesHud } from './colorlines/ColorLinesHud';
 import { findBallPath, findLines, pickUpcomingSpawns } from './colorlines/logic';
@@ -66,6 +67,10 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
     setScorePop(null);
     setGameOver(false);
   }, [initState]);
+
+  useGameHotkeys({
+    Escape: () => setSelected(null),
+  });
 
   const addPoints = useCallback(
     (clearedCount: number) => {

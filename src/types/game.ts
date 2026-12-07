@@ -131,6 +131,7 @@ export interface TotalTopEntry {
   total: number;
   totalTimeMs?: number;
   status: 'active' | 'eliminated';
+  avatarUrl?: string | null;
 }
 
 export interface RoundResult {
@@ -153,6 +154,8 @@ export interface RoundResult {
     timeMs?: number;
     totalTimeMs?: number;
     completed?: boolean;
+    progress?: number;
+    avatarUrl?: string | null;
   }>;
   totalTop: TotalTopEntry[];
   serverNow: number;

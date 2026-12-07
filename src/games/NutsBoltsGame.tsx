@@ -5,6 +5,7 @@ import { BLUEPRINTS, buildSeededBlueprint, poolForDifficulty } from './nutsbolts
 import { isPointCoveredByBar } from './nutsbolts/geometry';
 import { NutsBoltsBoard } from './nutsbolts/NutsBoltsBoard';
 import { PLANK_THEMES } from './nutsbolts/themes';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import type {
   FallingBar,
   HoleSpec,
@@ -136,6 +137,13 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
   const completedCount = levelIdx + (levelCleared ? 1 : 0);
   const wonAll = completedCount >= totalLevels && levelCleared;
 
+  useGameHotkeys({
+    KeyR: () => {
+      if (!disabled && !levelCleared) loadLevel(levelIdx);
+    },
+    Escape: () => setSelectedHoleId(null),
+  });
+
   useEffect(() => {
     const droppedInCur = bp.bars.length - attachedBars.length;
     const prog = Math.min(
@@ -254,9 +262,13 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
             type="button"
             disabled={disabled || levelCleared}
             onClick={() => loadLevel(levelIdx)}
+            title="Xếp lại màn (phím R)"
             className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition active:scale-95"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Xếp lại màn
+            <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+              R
+            </kbd>
           </button>
         </div>
       </div>

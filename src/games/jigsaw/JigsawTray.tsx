@@ -67,9 +67,13 @@ export function JigsawTray({
           type="button"
           disabled={disabled}
           onClick={onShuffle}
+          title="Xáo khay (phím R)"
           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer disabled:opacity-40"
         >
           <RotateCcw className="w-3 h-3" /> Xáo khay
+          <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+            R
+          </kbd>
         </button>
       </div>
 

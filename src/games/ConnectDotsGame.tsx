@@ -4,6 +4,7 @@ import { createRng } from '../shared/rng';
 import { ConnectDotsBoard } from './connectdots/ConnectDotsBoard';
 import { ConnectDotsToolbar } from './connectdots/ConnectDotsToolbar';
 import { generateHamiltonianPuzzle, sameCell } from './connectdots/puzzle';
+import { useGameHotkeys } from '../shared/useGameHotkeys';
 import type { Cell, ConnectDotsGameProps } from './connectdots/types';
 
 export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: ConnectDotsGameProps) {
@@ -58,6 +59,17 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
   const levelDone = connectedPairs === level.pairs.length;
   const clearedCount = levelIdx + (levelDone ? 1 : 0);
   const wonAll = clearedCount >= totalLevels && levelDone;
+
+  const clearBoard = useCallback(() => {
+    if (disabled || levelDone) return;
+    setPaths({});
+    setDrawingColor(null);
+  }, [disabled, levelDone]);
+
+  useGameHotkeys({
+    KeyR: clearBoard,
+    Escape: () => setDrawingColor(null),
+  });
 
   const completedColors = useMemo(() => {
     const s = new Set<number>();
@@ -218,10 +230,7 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
         coveragePct={coveragePct}
         disabled={disabled}
         levelDone={levelDone}
-        onClear={() => {
-          setPaths({});
-          setDrawingColor(null);
-        }}
+        onClear={clearBoard}
       />
 
       <ConnectDotsBoard

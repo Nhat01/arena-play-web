@@ -44,23 +44,18 @@ export function WaterSortArena({
         const isSolved = isSolvedTube(tube, tubeCapacity);
         const isValidTarget = selectedIdx !== null && selectedIdx !== idx && canPour(selectedIdx, idx, tubes);
 
-        const displayedTube = isPourSrc
-          ? pourAnim.active
-            ? pourAnim.nextTubes[idx]
-            : tube
-          : isPourDst
-            ? pourAnim.active
-              ? pourAnim.nextTubes[idx]
-              : tube
-            : tube;
+        // Giai đoạn 'move': ống nguồn còn đang bay tới nên giữ mực nước cũ.
+        // Từ 'pour' trở đi mới hiển thị mực nước sau khi rót cho cả ống nguồn lẫn ống đích.
+        const showPouredLevels =
+          pourAnim !== null && pourAnim.stage !== 'move' && (isPourSrc || isPourDst);
+        const displayedTube = showPouredLevels ? pourAnim.nextTubes[idx] ?? tube : tube;
 
-        const transformStyle = isPourSrc
-          ? pourAnim.active
+        const transformStyle =
+          isPourSrc && pourAnim
             ? `translate(${pourAnim.dx}px, ${pourAnim.dy}px) rotate(${pourAnim.tiltDeg}deg)`
-            : 'translate(0px, -14px) rotate(0deg)'
-          : isSel
-            ? 'translateY(-14px)'
-            : undefined;
+            : isSel
+              ? 'translateY(-14px)'
+              : undefined;
 
         return (
           <WaterTube

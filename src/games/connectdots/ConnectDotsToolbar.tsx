@@ -43,9 +43,13 @@ export function ConnectDotsToolbar({
         type="button"
         disabled={disabled || levelDone}
         onClick={onClear}
+        title="Xóa bảng (phím R)"
         className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition active:scale-95"
       >
         <RotateCcw className="w-3.5 h-3.5" /> Xóa bảng
+        <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+          R
+        </kbd>
       </button>
     </div>
   );
