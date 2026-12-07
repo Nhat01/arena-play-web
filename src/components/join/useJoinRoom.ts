@@ -40,6 +40,7 @@ interface JoinResponse {
     email?: string | null;
     phone?: string | null;
     provider?: string | null;
+    avatarUrl?: string | null;
   };
   state?: PlayerRoomState;
 }
@@ -60,12 +61,19 @@ export function useJoinRoom({
   const [displayName, setDisplayName] = useState('');
   const [joining, setJoining] = useState(false);
   const [savedSession, setSavedSession] = useState(() => loadSavedPlayerSession());
+  const lastDefaultNameToken = useRef<string | null>(null);
 
   useEffect(() => {
-    if (refreshAuth && !displayName) {
-      setDisplayName(refreshAuth.name);
+    if (!refreshAuth) {
+      lastDefaultNameToken.current = null;
+      return;
     }
-  }, [refreshAuth, displayName]);
+    // Chi dien ten mac dinh 1 lan cho moi phien dang nhap, de nguoi dung co the
+    // xoa trang o nhap va go ten khac ma khong bi tu dong dien lai.
+    if (lastDefaultNameToken.current === refreshAuth.refreshToken) return;
+    lastDefaultNameToken.current = refreshAuth.refreshToken;
+    setDisplayName(refreshAuth.name);
+  }, [refreshAuth]);
 
   useEffect(() => {
     if (refreshAuth && initialCode && connected && !checkedRoom) {

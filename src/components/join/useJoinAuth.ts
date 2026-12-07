@@ -14,6 +14,7 @@ interface AuthProfile {
   email?: string | null;
   phone?: string | null;
   provider?: string | null;
+  avatarUrl?: string | null;
 }
 
 interface LoginResponse {

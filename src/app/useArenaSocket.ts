@@ -63,7 +63,13 @@ export function useArenaSocket({
           playerId?: string;
           token?: string;
           refreshToken?: string;
-          profile?: { name: string; email?: string | null; phone?: string | null; provider?: string | null };
+          profile?: {
+            name: string;
+            email?: string | null;
+            phone?: string | null;
+            provider?: string | null;
+            avatarUrl?: string | null;
+          };
           state?: PlayerRoomState;
         }>('player:join', {
           code: resumeTarget.code,
@@ -87,8 +93,12 @@ export function useArenaSocket({
       setConnected(false);
     };
 
-    const onLobby = (payload: { count: number }) => {
-      setRoomState((prev) => (prev ? { ...prev, playersCount: payload.count } : prev));
+    const onLobby = (payload: { count: number; players?: PlayerRoomState['players'] }) => {
+      setRoomState((prev) =>
+        prev
+          ? { ...prev, playersCount: payload.count, ...(payload.players ? { players: payload.players } : {}) }
+          : prev,
+      );
     };
 
     const onPhase = (payload: {

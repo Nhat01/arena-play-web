@@ -34,6 +34,7 @@ export interface RoundPlanItem {
   keep: number | null;
   keepPercent: number | null;
   passMode: PassMode;
+  description?: string;
 }
 
 export interface PublicRound {
@@ -112,6 +113,16 @@ export interface MeView {
   participating: boolean;
   roundStatus: PlayerRoundStatus;
   rank: number | null;
+  avatarUrl?: string | null;
+  connected?: boolean;
+}
+
+export interface LobbyPlayer {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+  connected?: boolean;
+  isHost?: boolean;
 }
 
 export interface TotalTopEntry {
@@ -187,9 +198,15 @@ export interface PlayerRoomState {
   totalRounds: number;
   round: PublicRound | null;
   plan: RoundPlanItem[];
-  room: { code: string; name: string };
+  room: {
+    code: string;
+    name: string;
+    maxPlayers?: number;
+    rankingRule?: string;
+  };
   me: MeView;
   playersCount: number;
+  players?: LobbyPlayer[];
   locked: boolean;
   leaderboard?: RoundLeaderboard;
   result?: RoundResult;

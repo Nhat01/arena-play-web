@@ -18,6 +18,7 @@ export interface SavedRefreshAuth {
   email?: string | null;
   phone?: string | null;
   provider?: string | null;
+  avatarUrl?: string | null;
 }
 
 export function getServerUrl(): string {

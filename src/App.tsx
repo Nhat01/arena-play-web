@@ -82,7 +82,13 @@ export function App() {
     playerId: string;
     token: string;
     refreshToken?: string;
-    profile?: { name: string; email?: string | null; phone?: string | null; provider?: string | null };
+    profile?: {
+      name: string;
+      email?: string | null;
+      phone?: string | null;
+      provider?: string | null;
+      avatarUrl?: string | null;
+    };
     code: string;
     state: PlayerRoomState;
   }) {
@@ -96,6 +102,7 @@ export function App() {
         email: data.profile?.email ?? null,
         phone: data.profile?.phone ?? null,
         provider: data.profile?.provider ?? null,
+        avatarUrl: data.profile?.avatarUrl ?? null,
       });
     }
     setRoomState(data.state);
@@ -205,7 +212,7 @@ export function App() {
             onJoined={handleJoined}
           />
         ) : roomState.phase === 'lobby' ? (
-          <LobbyView state={roomState} />
+          <LobbyView state={roomState} connected={connected} />
         ) : roomState.phase === 'countdown' ? (
           <CountdownView state={roomState} />
         ) : roomState.phase === 'playing' && roomState.round ? (
@@ -225,7 +232,7 @@ export function App() {
         ) : roomState.phase === 'final' && roomState.final ? (
           <FinalView finalResult={roomState.final} myName={roomState.me.name} />
         ) : (
-          <LobbyView state={roomState} />
+          <LobbyView state={roomState} connected={connected} />
         )}
       </main>
 

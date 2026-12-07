@@ -8,7 +8,13 @@ export interface JoinViewProps {
     playerId: string;
     token: string;
     refreshToken?: string;
-    profile?: { name: string; email?: string | null; phone?: string | null; provider?: string | null };
+    profile?: {
+      name: string;
+      email?: string | null;
+      phone?: string | null;
+      provider?: string | null;
+      avatarUrl?: string | null;
+    };
     code: string;
     state: PlayerRoomState;
   }) => void;
