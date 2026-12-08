@@ -19,7 +19,7 @@ export function BubbleShooterGame(props: BubbleShooterGameProps) {
   const targetScore = props.config.targetScore ?? null;
 
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-4 select-none">
+    <div data-testid="bubbleshooter-game" className="flex flex-col items-center gap-3 p-2 sm:p-4 select-none">
       <BubbleHud
         score={score}
         targetScore={targetScore}

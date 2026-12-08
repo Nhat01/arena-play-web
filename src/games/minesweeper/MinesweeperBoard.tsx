@@ -20,6 +20,9 @@ interface MinesweeperBoardProps {
   flagged: boolean[][];
   exploded: { r: number; c: number } | null;
   starter: { r: number; c: number };
+  waveDepths: Map<string, number>;
+  revealSeq: number;
+  chordPreview: Set<string>;
   safeOpened: number;
   won: boolean;
   disabled: boolean;
@@ -29,7 +32,7 @@ interface MinesweeperBoardProps {
   onToggleFlag: (r: number, c: number) => void;
 }
 
-/** Lưới ô mìn với thao tác mở ô, cắm cờ và nhấn giữ. */
+/** Lưới ô mìn với hiệu ứng 3D nổi, sóng mở lan tỏa BFS và rung nổ mìn. */
 export function MinesweeperBoard({
   rows,
   cols,
@@ -39,6 +42,9 @@ export function MinesweeperBoard({
   flagged,
   exploded,
   starter,
+  waveDepths,
+  revealSeq,
+  chordPreview,
   safeOpened,
   won,
   disabled,
@@ -48,7 +54,11 @@ export function MinesweeperBoard({
   onToggleFlag,
 }: MinesweeperBoardProps) {
   return (
-    <div className="w-full max-w-[540px] overflow-x-auto rounded-2xl bg-slate-950/90 border border-slate-800 p-1.5 sm:p-2.5 shadow-2xl">
+    <div
+      className={`w-full max-w-[540px] overflow-x-auto rounded-2xl bg-slate-950/90 border border-slate-800 p-1.5 sm:p-2.5 shadow-2xl ${
+        exploded ? 'animate-shake border-rose-500/50' : ''
+      }`}
+    >
       <div
         className="grid gap-[2px] sm:gap-[3px] mx-auto"
         style={{
@@ -58,6 +68,7 @@ export function MinesweeperBoard({
       >
         {Array.from({ length: rows }, (_, r) =>
           Array.from({ length: cols }, (_, c) => {
+            const key = `${r},${c}`;
             const isOpen = revealed[r]?.[c];
             const isFlag = flagged[r]?.[c];
             const isMine = mineGrid[r]?.[c];
@@ -65,14 +76,27 @@ export function MinesweeperBoard({
             const isStarter = !isOpen && safeOpened === 0 && r === starter.r && c === starter.c;
             const isBoom = exploded?.r === r && exploded?.c === c;
             const showMineAfterBoom = !!exploded && isMine;
+            const waveDepth = waveDepths.get(key);
+            const isChordTarget = chordPreview.has(key);
 
             return (
               <button
                 key={`${r}-${c}`}
                 type="button"
                 disabled={disabled || !!exploded || won}
+                aria-label={`Ô hàng ${r + 1} cột ${c + 1}${
+                  isBoom
+                    ? ', mìn nổ'
+                    : isFlag
+                      ? ', đã cắm cờ'
+                      : isOpen
+                        ? adj > 0
+                          ? `, ${adj} mìn quanh`
+                          : ', ô trống'
+                        : ', chưa mở'
+                }`}
                 onPointerDown={() => {
-                  if (disabled || exploded || won || isOpen) return;
+                  if (disabled || exploded || won) return;
                   onPointerDownCell(r, c);
                 }}
                 onPointerUp={onClearLongPress}
@@ -83,26 +107,55 @@ export function MinesweeperBoard({
                   e.preventDefault();
                   onToggleFlag(r, c);
                 }}
-                className={`aspect-square rounded-[5px] sm:rounded-md font-mono font-extrabold text-xs sm:text-sm flex items-center justify-center touch-manipulation transition ${
+                className={`relative aspect-square rounded-[5px] sm:rounded-md font-mono font-extrabold text-xs sm:text-sm flex items-center justify-center touch-manipulation transition-colors ${
                   isBoom
-                    ? 'bg-rose-600 text-white'
+                    ? 'bg-rose-600 text-white shadow-[0_0_18px_rgba(244,63,94,0.85)] z-10'
                     : showMineAfterBoom
-                      ? 'bg-rose-950/80 border border-rose-500/40 text-rose-300'
+                      ? 'bg-rose-950/85 border border-rose-500/45 text-rose-300'
                       : isOpen
                         ? 'bg-slate-900/90 border border-slate-800/80'
                         : isStarter
-                          ? 'bg-emerald-500/25 border-2 border-emerald-400 animate-pulse cursor-pointer'
-                          : 'bg-slate-800 hover:bg-slate-700 border border-slate-700/80 cursor-pointer active:scale-95'
+                          ? 'bg-emerald-500/25 border-2 border-emerald-400 cursor-pointer shadow-[0_0_12px_rgba(52,211,153,0.35)]'
+                          : isChordTarget
+                            ? 'bg-cyan-900/45 border border-cyan-400/75 scale-[0.95] cursor-pointer'
+                            : 'bg-gradient-to-b from-slate-700/95 to-slate-800 hover:from-slate-600/90 hover:to-slate-700 border border-t-slate-500/60 border-l-slate-600/60 border-b-slate-950 border-r-slate-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] cursor-pointer active:translate-y-[1px]'
                 }`}
               >
+                {isBoom && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full border-2 border-rose-300 animate-blast-ring pointer-events-none"
+                  />
+                )}
+
                 {showMineAfterBoom ? (
-                  <Bomb className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <Bomb className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-pop" />
                 ) : isOpen ? (
                   adj > 0 ? (
-                    <span className={NUM_COLORS[adj] || 'text-white'}>{adj}</span>
-                  ) : null
+                    <span
+                      key={waveDepth !== undefined ? `${revealSeq}-${key}` : key}
+                      style={
+                        waveDepth !== undefined
+                          ? { animationDelay: `${Math.min(waveDepth * 20, 220)}ms` }
+                          : undefined
+                      }
+                      className={`${NUM_COLORS[adj] || 'text-white'} ${
+                        waveDepth !== undefined ? 'animate-cell-reveal' : ''
+                      }`}
+                    >
+                      {adj}
+                    </span>
+                  ) : (
+                    waveDepth !== undefined && (
+                      <span
+                        key={`${revealSeq}-${key}`}
+                        style={{ animationDelay: `${Math.min(waveDepth * 20, 220)}ms` }}
+                        className="w-full h-full rounded-[4px] bg-slate-800/35 animate-cell-reveal pointer-events-none"
+                      />
+                    )
+                  )
                 ) : isFlag ? (
-                  <Flag className="w-3.5 h-3.5 text-rose-400" />
+                  <Flag className="w-3.5 h-3.5 text-rose-400 fill-rose-400/25 animate-ball-spawn" />
                 ) : null}
               </button>
             );

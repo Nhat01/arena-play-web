@@ -1,4 +1,5 @@
 import type { RefObject, PointerEvent as ReactPointerEvent } from 'react';
+import type { SnapPreviewSlot } from '../tier2Logic';
 import { BOX, CELL, TAB } from './piece';
 import { PieceSvg } from './PieceSvg';
 import type { PieceDef, PlacedPiece } from './types';
@@ -14,13 +15,15 @@ interface JigsawBoardProps {
   boardPieces: Record<number, PlacedPiece>;
   groupSizes: Map<number, number>;
   snapFlashGroup: number | null;
+  snapPreview: SnapPreviewSlot[];
+  isCompleted: boolean;
   draggingSet: Set<number>;
   showGhost: boolean;
   showRefModal: boolean;
   onPiecePointerDown: (e: ReactPointerEvent<HTMLDivElement>, id: number) => void;
 }
 
-/** Khung ghép và các mảnh đang nằm tự do trên bàn chơi. */
+/** Khung ghép và các mảnh đang nằm tự do trên bàn chơi cùng gợi ý khớp từ tính và ánh kim hoàn thành. */
 export function JigsawBoard({
   frameRef,
   cols,
@@ -32,6 +35,8 @@ export function JigsawBoard({
   boardPieces,
   groupSizes,
   snapFlashGroup,
+  snapPreview,
+  isCompleted,
   draggingSet,
   showGhost,
   showRefModal,
@@ -40,7 +45,11 @@ export function JigsawBoard({
   return (
     <div
       ref={frameRef}
-      className="relative w-full max-w-[540px] rounded-xl border-2 border-dashed border-slate-600/80 bg-[#050811] shadow-2xl"
+      className={`relative w-full max-w-[540px] rounded-xl border-2 bg-[#050811] shadow-2xl overflow-hidden transition-colors duration-300 ${
+        isCompleted
+          ? 'border-emerald-400/75 shadow-[0_0_32px_rgba(52,211,153,0.3)]'
+          : 'border-dashed border-slate-600/80'
+      }`}
       style={{ aspectRatio: `${cols} / ${rows}` }}
     >
       {showGhost && (
@@ -61,13 +70,46 @@ export function JigsawBoard({
         </div>
       )}
 
-      {orderedBoardIds.length === 0 && (
+      {orderedBoardIds.length === 0 && snapPreview.length === 0 && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
           <p className="text-xs sm:text-sm text-slate-500 font-medium">
             Kéo thả (hoặc bấm) các mảnh từ khay vào trong khung này để ghép
           </p>
         </div>
       )}
+
+      {/* Magnetic snap preview silhouette when dragging near a matching slot or neighbor */}
+      {snapPreview.map((slot) => {
+        const p = pieces[slot.pieceId];
+        if (!p) return null;
+        const leftPct = ((slot.x - TAB) / (cols * CELL)) * 100;
+        const topPct = ((slot.y - TAB) / (rows * CELL)) * 100;
+        const widthPct = (BOX / (cols * CELL)) * 100;
+        const heightPct = (BOX / (rows * CELL)) * 100;
+
+        return (
+          <div
+            key={`preview-${slot.pieceId}`}
+            style={{
+              left: `${leftPct}%`,
+              top: `${topPct}%`,
+              width: `${widthPct}%`,
+              height: `${heightPct}%`,
+            }}
+            className="absolute pointer-events-none z-10 opacity-45"
+          >
+            <svg viewBox={`0 0 ${BOX} ${BOX}`} className="w-full h-full overflow-visible">
+              <path
+                d={p.path}
+                fill={slot.kind === 'neighbor' ? 'rgba(52, 211, 153, 0.25)' : 'rgba(56, 189, 248, 0.2)'}
+                stroke={slot.kind === 'neighbor' ? '#34d399' : '#38bdf8'}
+                strokeWidth="4"
+                strokeDasharray="8 6"
+              />
+            </svg>
+          </div>
+        );
+      })}
 
       {orderedBoardIds.map((id) => {
         const p = pieces[id];
@@ -91,8 +133,8 @@ export function JigsawBoard({
               width: `${widthPct}%`,
               height: `${heightPct}%`,
             }}
-            className={`absolute touch-none cursor-grab active:cursor-grabbing ${
-              isFlashing ? 'drop-shadow-[0_0_12px_rgba(52,211,153,0.9)]' : ''
+            className={`absolute touch-none cursor-grab active:cursor-grabbing transition-transform duration-150 ${
+              isFlashing ? 'scale-[1.03] drop-shadow-[0_0_14px_rgba(52,211,153,0.95)] z-20' : ''
             }`}
           >
             <PieceSvg
@@ -108,6 +150,14 @@ export function JigsawBoard({
           </div>
         );
       })}
+
+      {/* Golden completion light sweep */}
+      {isCompleted && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-amber-200/45 to-transparent animate-jigsaw-sweep z-30"
+        />
+      )}
     </div>
   );
 }

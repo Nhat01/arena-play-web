@@ -67,9 +67,13 @@ export function snapBullet(
   let gained = 0;
   if (cluster.length >= 3) {
     const pal = BUBBLE_PALETTE[(color - 1) % BUBBLE_PALETTE.length];
+    let sumX = 0;
+    let sumY = 0;
     for (const [mr, mc] of cluster) {
       st.grid[mr][mc] = 0;
       const p = cellCenter(mr, mc, st.parity);
+      sumX += p.x;
+      sumY += p.y;
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI * 2 * i) / 6 + st.rng.next() * 0.5;
         st.particles.push({
@@ -83,6 +87,14 @@ export function snapBullet(
         });
       }
     }
+    st.rings.push({
+      x: sumX / cluster.length,
+      y: sumY / cluster.length,
+      radius: R * 0.8,
+      maxRadius: R * (2.2 + Math.min(2.5, cluster.length * 0.32)),
+      color: pal.light,
+      alpha: 0.9,
+    });
     gained += cluster.length * 15 + Math.max(0, cluster.length - 3) * 10;
 
     // Làm rơi các bóng không còn neo vào hàng 0

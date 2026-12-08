@@ -11,6 +11,9 @@ interface FlowBoardProps {
   paths: Record<number, Cell[]>;
   cellTint: Map<string, number>;
   completedColors: Set<number>;
+  drawingColor: number | null;
+  justCompletedColor: number | null;
+  targetHighlightKey: string | null;
   isCube: boolean;
   ballRad: number;
   bridgeOverSegments: BridgeOverSegment[];
@@ -26,6 +29,9 @@ export function FlowBoard({
   paths,
   cellTint,
   completedColors,
+  drawingColor,
+  justCompletedColor,
+  targetHighlightKey,
   isCube,
   ballRad,
   bridgeOverSegments,
@@ -149,12 +155,14 @@ export function FlowBoard({
           if (!arr || arr.length < 2) return null;
           const col = DOT_COLORS[(pair.color - 1) % DOT_COLORS.length];
           const complete = completedColors.has(pair.color);
+          const isActive = drawingColor === pair.color;
           const pts = arr
             .map((cell) => {
               const pt = getCellCenter(cell);
               return `${pt.x},${pt.y}`;
             })
             .join(' ');
+          const tipPt = getCellCenter(arr[arr.length - 1]);
           const pipeW = isCube ? Math.round(ballRad * 0.9) : 28;
 
           return (
@@ -187,6 +195,12 @@ export function FlowBoard({
                 strokeDasharray={complete ? '12 16' : undefined}
                 className={complete ? 'flow-pipe-dash' : undefined}
               />
+              {isActive && (
+                <g>
+                  <circle cx={tipPt.x} cy={tipPt.y} r={pipeW * 0.78} fill={col.light} opacity={0.34} />
+                  <circle cx={tipPt.x} cy={tipPt.y} r={pipeW * 0.38} fill="#ffffff" opacity={0.8} />
+                </g>
+              )}
             </g>
           );
         })}
@@ -197,6 +211,9 @@ export function FlowBoard({
         <EndpointDots
           pairs={level.pairs}
           completedColors={completedColors}
+          drawingColor={drawingColor}
+          justCompletedColor={justCompletedColor}
+          targetHighlightKey={targetHighlightKey}
           ballRad={ballRad}
           getCellCenter={getCellCenter}
         />

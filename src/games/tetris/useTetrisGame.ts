@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRng, type SeededRng } from '../../shared/rng';
-import { PIECES, SHAPES, rotateMatrix } from './pieces';
-import { drawTetrisFrame } from './render';
+import { getTetrisClearText } from '../tier1Logic';
+import { COLORS, PIECES, SHAPES, rotateMatrix } from './pieces';
+import {
+  createTetrisVfx,
+  drawTetrisFrame,
+  spawnTetrisParticle,
+  stepTetrisVfx,
+} from './render';
 import type {
   PieceType,
   TetrisAction,
@@ -12,7 +18,7 @@ import type {
 
 const CELL_SIZE = 26;
 
-/** Toàn bộ vòng lặp trò chơi Tetris: sinh gạch, khóa gạch, vẽ canvas và xử lý phím. */
+/** Toàn bộ vòng lặp trò chơi Tetris: sinh gạch, khóa gạch, hiệu ứng Canvas và xử lý phím. */
 export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: TetrisGameProps) {
   const { seed, cols = 10, rows = 20, targetLines = null } = config;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -21,6 +27,7 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
     score: 0,
     lines: 0,
     level: 1,
+    combo: 0,
     hold: null,
     next: [],
     gameOver: false,
@@ -63,6 +70,19 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
     [cols, rows],
   );
 
+  const syncHud = useCallback((g: TetrisGameState) => {
+    setHud({
+      score: g.score,
+      lines: g.lines,
+      level: 1 + Math.floor(g.lines / 10),
+      combo: g.combo,
+      hold: g.hold,
+      next: g.queue.slice(0, 3),
+      gameOver: g.gameOver,
+      completed: g.completed,
+    });
+  }, []);
+
   const spawnPiece = useCallback(
     (g: TetrisGameState, type?: PieceType) => {
       refillQueue(g.queue, g.rng);
@@ -74,21 +94,13 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
       g.cur = { type: nextType, shape, x, y };
       if (collides(g.board, shape, x, y)) {
         g.gameOver = true;
-        setHud({
-          score: g.score,
-          lines: g.lines,
-          level: 1 + Math.floor(g.lines / 10),
-          hold: g.hold,
-          next: g.queue.slice(0, 3),
-          gameOver: true,
-          completed: g.completed,
-        });
+        syncHud(g);
         if (!disabledRef.current) {
           onFinishRef.current({ score: submitValue(g.score, g.lines), lines: g.lines });
         }
       }
     },
-    [collides, cols, refillQueue, submitValue],
+    [collides, cols, refillQueue, submitValue, syncHud],
   );
 
   const lockPiece = useCallback(
@@ -99,6 +111,17 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
           if (shape[r][c] && y + r >= 0 && y + r < rows) {
             g.board[y + r][x + c] = type;
           }
+        }
+      }
+
+      // Ghi nhận các hàng đầy trước khi xóa để sinh hiệu ứng nổ hạt đúng màu
+      const clearedRows: Array<{ row: number; colors: string[] }> = [];
+      for (let r = 0; r < rows; r++) {
+        if (g.board[r].every((cell) => cell !== null)) {
+          clearedRows.push({
+            row: r,
+            colors: g.board[r].map((cell) => (cell ? COLORS[cell] : '#ffffff')),
+          });
         }
       }
 
@@ -113,10 +136,40 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
       }
 
       if (cleared > 0) {
+        g.combo += 1;
         const linePts = [0, 100, 300, 500, 800][cleared] ?? 800;
         const level = 1 + Math.floor(g.lines / 10);
         g.score += linePts * level;
         g.lines += cleared;
+
+        for (const cr of clearedRows) {
+          g.vfx.lineFlashes.push({ row: cr.row, life: 0.2, maxLife: 0.2 });
+          for (let c = 0; c < cols; c++) {
+            const cx = (c + 0.5) * CELL_SIZE;
+            const cy = (cr.row + 0.5) * CELL_SIZE;
+            const col = cr.colors[c] ?? '#ffffff';
+            for (let k = 0; k < 2; k++) {
+              const vx = (Math.random() - 0.5) * 210;
+              const vy = -60 - Math.random() * 140;
+              spawnTetrisParticle(g.vfx, cx, cy, vx, vy, 4 + Math.random() * 2.5, col, 0.48);
+            }
+          }
+        }
+
+        if (cleared >= 2) {
+          g.vfx.shakeTrauma = Math.min(1, cleared >= 4 ? 0.95 : 0.45 + cleared * 0.12);
+        }
+        const label = getTetrisClearText(cleared, g.combo);
+        if (label) {
+          g.vfx.callout = {
+            text: label,
+            life: 0.85,
+            maxLife: 0.85,
+            color: cleared >= 4 ? '#facc15' : cleared >= 2 ? '#22d3ee' : '#34d399',
+          };
+        }
+      } else {
+        g.combo = 0;
       }
 
       const progressDenom = targetLines ?? 40;
@@ -126,15 +179,7 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
       if (targetLines != null && g.lines >= targetLines && !g.completed) {
         g.completed = true;
         g.gameOver = true;
-        setHud({
-          score: g.score,
-          lines: g.lines,
-          level: 1 + Math.floor(g.lines / 10),
-          hold: g.hold,
-          next: g.queue.slice(0, 3),
-          gameOver: true,
-          completed: true,
-        });
+        syncHud(g);
         if (!disabledRef.current) {
           onFinishRef.current({ score: submitValue(g.score, g.lines), lines: g.lines });
         }
@@ -143,17 +188,9 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
 
       g.canHold = true;
       spawnPiece(g);
-      setHud({
-        score: g.score,
-        lines: g.lines,
-        level: 1 + Math.floor(g.lines / 10),
-        hold: g.hold,
-        next: g.queue.slice(0, 3),
-        gameOver: g.gameOver,
-        completed: g.completed,
-      });
+      syncHud(g);
     },
-    [cols, rows, spawnPiece, submitValue, targetLines],
+    [cols, rows, spawnPiece, submitValue, syncHud, targetLines],
   );
 
   useEffect(() => {
@@ -170,22 +207,16 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
       canHold: true,
       score: 0,
       lines: 0,
+      combo: 0,
       gameOver: false,
       completed: false,
       lastDrop: performance.now(),
+      vfx: createTetrisVfx(),
     };
     spawnPiece(g);
     gameRef.current = g;
-    setHud({
-      score: 0,
-      lines: 0,
-      level: 1,
-      hold: null,
-      next: g.queue.slice(0, 3),
-      gameOver: false,
-      completed: false,
-    });
-  }, [seed, rows, cols, refillQueue, spawnPiece]);
+    syncHud(g);
+  }, [seed, rows, cols, refillQueue, spawnPiece, syncHud]);
 
   const act = useCallback(
     (action: TetrisAction) => {
@@ -215,10 +246,22 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
           }
         }
       } else if (action === 'drop') {
+        const startY = cur.y;
         let dropped = 0;
         while (!collides(board, cur.shape, cur.x, cur.y + 1)) {
           cur.y++;
           dropped++;
+        }
+        if (dropped > 0) {
+          g.vfx.dropTrails.push({
+            x: cur.x,
+            fromY: startY,
+            toY: cur.y,
+            shape: cur.shape.map((r) => r.slice()),
+            color: COLORS[cur.type],
+            life: 0.18,
+            maxLife: 0.18,
+          });
         }
         g.score += dropped * 2;
         lockPiece(g);
@@ -229,17 +272,9 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
         spawnPiece(g, prevHold ?? undefined);
       }
 
-      setHud({
-        score: g.score,
-        lines: g.lines,
-        level: 1 + Math.floor(g.lines / 10),
-        hold: g.hold,
-        next: g.queue.slice(0, 3),
-        gameOver: g.gameOver,
-        completed: g.completed,
-      });
+      syncHud(g);
     },
-    [collides, lockPiece, spawnPiece],
+    [collides, lockPiece, spawnPiece, syncHud],
   );
 
   useEffect(() => {
@@ -261,10 +296,16 @@ export function useTetrisGame({ config, disabled, onScoreChange, onFinish }: Tet
 
   useEffect(() => {
     let raf = 0;
+    let prevTime = performance.now();
     const render = (now: number) => {
+      const dt = Math.min((now - prevTime) / 1000, 0.05);
+      prevTime = now;
+
       const g = gameRef.current;
       const canvas = canvasRef.current;
       if (g && canvas) {
+        stepTetrisVfx(g.vfx, dt);
+
         if (!g.gameOver && !disabledRef.current) {
           const level = 1 + Math.floor(g.lines / 10);
           const interval = Math.max(110, 720 - (level - 1) * 65);

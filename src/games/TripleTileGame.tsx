@@ -1,10 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { generateLayout, isTileBlocked } from './tripletile/layout';
 import { SYMBOLS, DOCK_CAPACITY } from './tripletile/symbols';
+import { TileArt } from './tripletile/TileArt';
 import { TripleTileBoard } from './tripletile/TripleTileBoard';
 import { TripleTileDock } from './tripletile/TripleTileDock';
 import { TripleTileHud } from './tripletile/TripleTileHud';
 import type { BoardTile, DockTile, TripleTileGameProps } from './tripletile/types';
+
+interface FlyingTile {
+  id: number;
+  kind: number;
+  fromX: number;
+  fromY: number;
+  fromW: number;
+  fromH: number;
+  toX: number;
+  toY: number;
+  toW: number;
+  toH: number;
+}
 
 export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: TripleTileGameProps) {
   const totalTriplets = Math.max(6, config.totalTriplets || 18);
@@ -16,6 +31,7 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
   const [clearedTriplets, setClearedTriplets] = useState(0);
   const [matchFlashKind, setMatchFlashKind] = useState<number | null>(null);
   const [gameOver, setGameOver] = useState<'won' | 'lost' | null>(null);
+  const [flyingTiles, setFlyingTiles] = useState<FlyingTile[]>([]);
 
   // Refs đồng bộ tức thì để bấm liên tiếp nhanh không bao giờ bị nuốt/lag click
   const boardRef = useRef<BoardTile[]>(board);
@@ -23,10 +39,22 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
   const clearedRef = useRef<number>(clearedTriplets);
   const finishedRef = useRef(false);
   const flashTimerRef = useRef<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const tileElRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const slotElRefs = useRef<Array<HTMLDivElement | null>>([]);
   const onScoreRef = useRef(onScoreChange);
   onScoreRef.current = onScoreChange;
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
+
+  const registerTileRef = useCallback((id: number, el: HTMLButtonElement | null) => {
+    if (el) tileElRefs.current.set(id, el);
+    else tileElRefs.current.delete(id);
+  }, []);
+
+  const registerSlotRef = useCallback((idx: number, el: HTMLDivElement | null) => {
+    slotElRefs.current[idx] = el;
+  }, []);
 
   useEffect(() => {
     const fresh = generateLayout(totalTiles, config.seed || 1, kinds);
@@ -39,6 +67,7 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
     setClearedTriplets(0);
     setMatchFlashKind(null);
     setGameOver(null);
+    setFlyingTiles([]);
     onScoreRef.current(0, 0);
   }, [config.seed, totalTiles, kinds]);
 
@@ -59,6 +88,10 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
   const sortedBoard = useMemo(() => {
     return [...board].sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
   }, [board]);
+
+  const hiddenDockIds = useMemo(() => {
+    return new Set(flyingTiles.map((f) => f.id));
+  }, [flyingTiles]);
 
   const handleTilePick = useCallback(
     (tileId: number) => {
@@ -81,6 +114,28 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
       }
       nextDock.splice(insertIdx, 0, { id: tile.id, kind: tile.kind });
 
+      // Tính tọa độ bay mượt từ ô trên bàn xuống khe trên khay chờ
+      const cRect = containerRef.current?.getBoundingClientRect();
+      const srcRect = tileElRefs.current.get(tileId)?.getBoundingClientRect();
+      const dstRect = slotElRefs.current[Math.min(insertIdx, DOCK_CAPACITY - 1)]?.getBoundingClientRect();
+      if (cRect && srcRect && dstRect) {
+        setFlyingTiles((prev) => [
+          ...prev.slice(-6),
+          {
+            id: tile.id,
+            kind: tile.kind,
+            fromX: srcRect.left - cRect.left,
+            fromY: srcRect.top - cRect.top,
+            fromW: srcRect.width,
+            fromH: srcRect.height,
+            toX: dstRect.left - cRect.left,
+            toY: dstRect.top - cRect.top,
+            toW: dstRect.width,
+            toH: dstRect.height,
+          },
+        ]);
+      }
+
       // Xóa bộ 3 ngay lập tức trên state logic để không chặn các cú chạm tiếp theo
       const sameKindItems = nextDock.filter((d) => d.kind === tile.kind);
       if (sameKindItems.length >= 3) {
@@ -98,7 +153,7 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
         setClearedTriplets(nextCleared);
         setMatchFlashKind(tile.kind);
         if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-        flashTimerRef.current = window.setTimeout(() => setMatchFlashKind(null), 320);
+        flashTimerRef.current = window.setTimeout(() => setMatchFlashKind(null), 420);
 
         onScoreRef.current(nextCleared, pct);
 
@@ -132,7 +187,11 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
   const pct = Math.min(100, Math.round((clearedTriplets / totalTriplets) * 100));
 
   return (
-    <div className="flex flex-col items-center gap-3.5 p-3 sm:p-5 w-full max-w-[540px] mx-auto select-none">
+    <div
+      ref={containerRef}
+      data-testid="tripletile-game"
+      className="relative flex flex-col items-center gap-3.5 p-3 sm:p-5 w-full max-w-[540px] mx-auto select-none"
+    >
       <TripleTileHud
         clearedTriplets={clearedTriplets}
         totalTriplets={totalTriplets}
@@ -149,13 +208,71 @@ export function TripleTileGame({ config, disabled, onScoreChange, onFinish }: Tr
         gameOver={gameOver}
         clearedTriplets={clearedTriplets}
         totalTriplets={totalTriplets}
+        registerTileRef={registerTileRef}
         onTilePick={handleTilePick}
       />
 
-      <TripleTileDock dock={dock} dockCapacity={DOCK_CAPACITY} flashKind={matchFlashKind} />
+      <TripleTileDock
+        dock={dock}
+        dockCapacity={DOCK_CAPACITY}
+        flashKind={matchFlashKind}
+        hiddenIds={hiddenDockIds}
+        registerSlotRef={registerSlotRef}
+      />
+
+      {/* Lớp thẻ bay theo đường cung từ bàn xuống khay */}
+      <div className="absolute inset-0 pointer-events-none z-40 overflow-hidden">
+        <AnimatePresence>
+          {flyingTiles.map((ft) => {
+            const sym = SYMBOLS[ft.kind] ?? SYMBOLS[0];
+            const scaleX = ft.toW / Math.max(1, ft.fromW);
+            const scaleY = ft.toH / Math.max(1, ft.fromH);
+            const scale = (scaleX + scaleY) / 2;
+            const dx = ft.toX - ft.fromX + (ft.toW - ft.fromW) / 2;
+            const dy = ft.toY - ft.fromY + (ft.toH - ft.fromH) / 2;
+            return (
+              <motion.div
+                key={`fly-${ft.id}`}
+                initial={{
+                  x: ft.fromX,
+                  y: ft.fromY,
+                  scale: 1.06,
+                  opacity: 1,
+                }}
+                animate={{
+                  x: ft.fromX + dx,
+                  y: ft.fromY + dy,
+                  scale,
+                  opacity: 1,
+                }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                onAnimationComplete={() =>
+                  setFlyingTiles((prev) => prev.filter((item) => item.id !== ft.id))
+                }
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: ft.fromW,
+                  height: ft.fromH,
+                }}
+                className="rounded-xl bg-gradient-to-b from-[#fffef9] via-[#fbf6ec] to-[#ece3d2] border border-amber-100 shadow-2xl flex items-center justify-center"
+              >
+                <div
+                  className="w-[82%] h-[80%] rounded-lg flex items-center justify-center"
+                  style={{ backgroundColor: sym.tint }}
+                >
+                  <TileArt kind={ft.kind} className="w-[78%] h-[78%]" />
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
 
       <p className="text-[11px] text-slate-400 text-center">
-        Chạm nhanh các ô sáng (không bị che phía trên) để gom đủ 3 ô giống nhau — không lo đầy khay 7 ô!
+        Chạm nhanh các ô sáng để gom đủ 3 ô giống nhau — không để đầy khay 7 ô
       </p>
     </div>
   );

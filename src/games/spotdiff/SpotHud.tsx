@@ -1,4 +1,4 @@
-import { Eye, Search } from 'lucide-react';
+import { Eye, Search, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface SpotHudProps {
   folderName: string;
@@ -8,9 +8,11 @@ interface SpotHudProps {
   targetInLevel: number;
   mistakes: number;
   maxMistakes: number;
+  zoomed: boolean;
+  onToggleZoom: () => void;
 }
 
-/** Thanh HUD của Spot the Difference. */
+/** Thanh HUD gọn gàng của Spot the Difference với nút phóng to 2× đồng bộ. */
 export function SpotHud({
   folderName,
   levelIdx,
@@ -19,34 +21,50 @@ export function SpotHud({
   targetInLevel,
   mistakes,
   maxMistakes,
+  zoomed,
+  onToggleZoom,
 }: SpotHudProps) {
   return (
-    <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 px-3 py-2 text-xs shadow-lg">
-      <div className="flex items-center gap-2">
-        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
+    <div className="w-full flex flex-wrap items-center justify-between gap-2 px-1 py-1 text-xs tabular-nums">
+      <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center shrink-0">
           <Search className="w-4 h-4 text-cyan-300" />
         </div>
         <div>
-          <div className="text-[11px] text-slate-400 leading-tight">{folderName}</div>
+          <div className="text-[10px] uppercase tracking-wider text-slate-400 leading-tight">{folderName}</div>
           <div className="font-mono text-xs sm:text-sm font-extrabold text-white">
             Màn <span className="text-cyan-300">{Math.min(levelIdx + 1, totalLevels)}</span>/{totalLevels}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        <span className="px-2 sm:px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 font-mono font-bold text-emerald-300 flex items-center gap-1">
+      <div className="flex items-center gap-3">
+        <span className="font-mono font-bold text-emerald-300 flex items-center gap-1">
           <Eye className="w-3.5 h-3.5" /> {foundCount}/{targetInLevel}
         </span>
+        <span className="text-slate-600">·</span>
         <span
-          className={`px-2 sm:px-2.5 py-1 rounded-xl font-mono font-bold border ${
-            mistakes >= maxMistakes - 1
-              ? 'bg-rose-500/20 border-rose-400/50 text-rose-300'
-              : 'bg-slate-950 border-slate-800 text-slate-300'
+          className={`font-mono font-bold ${
+            mistakes >= maxMistakes - 1 ? 'text-rose-400' : 'text-slate-300'
           }`}
         >
-          Sai: {mistakes}/{maxMistakes}
+          Sai {mistakes}/{maxMistakes}
         </span>
+
+        <button
+          type="button"
+          onClick={onToggleZoom}
+          aria-pressed={zoomed}
+          aria-label={zoomed ? 'Thu nhỏ về 1x' : 'Phóng to 2x để soi chi tiết'}
+          className={`min-h-[40px] px-3 py-1.5 rounded-xl border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors active:scale-95 ${
+            zoomed
+              ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
+              : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-200'
+          }`}
+        >
+          {zoomed ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
+          <span>{zoomed ? '2×' : '1×'}</span>
+        </button>
       </div>
     </div>
   );

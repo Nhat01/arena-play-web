@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Sparkles, Wrench } from 'lucide-react';
+import { RotateCcw, Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
 import { BLUEPRINTS, buildSeededBlueprint, poolForDifficulty } from './nutsbolts/blueprints';
 import { isPointCoveredByBar } from './nutsbolts/geometry';
 import { NutsBoltsBoard } from './nutsbolts/NutsBoltsBoard';
 import { PLANK_THEMES } from './nutsbolts/themes';
 import { useGameHotkeys } from '../shared/useGameHotkeys';
+import { computeOpenTargetHoles } from './tier3Logic';
 import type {
   FallingBar,
   HoleSpec,
   NutsBoltsGameProps,
 } from './nutsbolts/types';
+
+export interface DetachFlash {
+  id: string;
+  x: number;
+  y: number;
+  color: string;
+}
 
 export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: NutsBoltsGameProps) {
   const { seed, levels: totalLevels = 3, difficulty = 'medium' } = config;
@@ -35,28 +43,41 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
     () => new Set(bp.bars.map((b) => b.id)),
   );
   const [fallingBars, setFallingBars] = useState<FallingBar[]>([]);
+  const [detachFlashes, setDetachFlashes] = useState<DetachFlash[]>([]);
   const [selectedHoleId, setSelectedHoleId] = useState<string | null>(null);
   const [shakeHoleId, setShakeHoleId] = useState<string | null>(null);
   const [blockedWarn, setBlockedWarn] = useState<string | null>(null);
 
   const finishedRef = useRef(false);
   const warnTimerRef = useRef<number | null>(null);
+  const timersRef = useRef<number[]>([]);
   const onScoreRef = useRef(onScoreChange);
   onScoreRef.current = onScoreChange;
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
 
+  const clearTimers = useCallback(() => {
+    if (warnTimerRef.current) {
+      window.clearTimeout(warnTimerRef.current);
+      warnTimerRef.current = null;
+    }
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+  }, []);
+
   const loadLevel = useCallback(
     (idx: number) => {
+      clearTimers();
       const target = puzzles[idx] ?? puzzles[0];
       setBoltedHoles(new Set(target.holes.filter((h) => h.initialBolt).map((h) => h.id)));
       setAttachedBarIds(new Set(target.bars.map((b) => b.id)));
       setFallingBars([]);
+      setDetachFlashes([]);
       setSelectedHoleId(null);
       setShakeHoleId(null);
       setBlockedWarn(null);
     },
-    [puzzles],
+    [puzzles, clearTimers],
   );
 
   useEffect(() => {
@@ -65,11 +86,7 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
     loadLevel(0);
   }, [puzzles, loadLevel]);
 
-  useEffect(() => {
-    return () => {
-      if (warnTimerRef.current) window.clearTimeout(warnTimerRef.current);
-    };
-  }, []);
+  useEffect(() => () => clearTimers(), [clearTimers]);
 
   // Vòng lặp vật lý cho các thanh rơi xuống ngoài màn hình
   useEffect(() => {
@@ -105,13 +122,11 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
     for (const h of bp.holes) {
       const hasBolt = boltedHoles.has(h.id);
       if (!hasBolt) {
-        // Lỗ trống bị che nếu có bất kỳ thanh nào (không có lỗ này) nằm đè qua trục lỗ
         const covered = attachedBars.some(
           (b) => !b.holeIds.includes(h.id) && isPointCoveredByBar(h.x, h.y, b),
         );
         if (covered) blocked.add(h.id);
       } else {
-        // Ốc trong lỗ bị che nếu có thanh có layer z cao hơn (không dùng lỗ này) nằm đè lên
         let maxOwnerZ = 0;
         for (const b of attachedBars) {
           if (b.holeIds.includes(h.id) && b.z > maxOwnerZ) maxOwnerZ = b.z;
@@ -125,10 +140,16 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
     return blocked;
   }, [bp.holes, boltedHoles, attachedBars]);
 
+  const openTargetHoles = useMemo(
+    () => computeOpenTargetHoles(bp.holes, boltedHoles, blockedHoleSet, selectedHoleId),
+    [bp.holes, boltedHoles, blockedHoleSet, selectedHoleId],
+  );
+
   const showBlockedWarning = useCallback((msg: string, holeId: string) => {
     setShakeHoleId(holeId);
     setBlockedWarn(msg);
-    window.setTimeout(() => setShakeHoleId((c) => (c === holeId ? null : c)), 320);
+    const sId = window.setTimeout(() => setShakeHoleId((c) => (c === holeId ? null : c)), 320);
+    timersRef.current.push(sId);
     if (warnTimerRef.current) window.clearTimeout(warnTimerRef.current);
     warnTimerRef.current = window.setTimeout(() => setBlockedWarn(null), 1600);
   }, []);
@@ -183,7 +204,6 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
         return;
       }
 
-      // Đang chọn 1 con ốc và bấm vào lỗ trống
       if (!selectedHoleId) return;
       if (isBlocked) {
         showBlockedWarning('Lỗ này đang bị thanh khác đè!', hole.id);
@@ -196,13 +216,20 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
       setBoltedHoles(nextBolts);
       setSelectedHoleId(null);
 
-      // Kiểm tra những thanh nào hết ốc giữ -> rơi xuống mở khóa các lỗ bên dưới
       const nextAttached = new Set(attachedBarIds);
       const newlyDropped: FallingBar[] = [];
+      const newFlashes: DetachFlash[] = [];
       for (const bar of attachedBars) {
         const stillPinned = bar.holeIds.some((hid) => nextBolts.has(hid));
         if (!stillPinned) {
           nextAttached.delete(bar.id);
+          const th = PLANK_THEMES[bar.colorIdx % PLANK_THEMES.length];
+          newFlashes.push({
+            id: `${bar.id}-${Date.now()}`,
+            x: bar.cx,
+            y: bar.cy,
+            color: th.border,
+          });
           newlyDropped.push({
             bar,
             dx: 0,
@@ -218,6 +245,12 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
       if (newlyDropped.length > 0) {
         setAttachedBarIds(nextAttached);
         setFallingBars((prev) => [...prev, ...newlyDropped]);
+        setDetachFlashes((prev) => [...prev, ...newFlashes]);
+        const flashIds = new Set(newFlashes.map((f) => f.id));
+        const fTimer = window.setTimeout(() => {
+          setDetachFlashes((prev) => prev.filter((f) => !flashIds.has(f.id)));
+        }, 520);
+        timersRef.current.push(fTimer);
       }
     },
     [
@@ -239,44 +272,48 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
   const holeMap = useMemo(() => new Map(bp.holes.map((h) => [h.id, h])), [bp.holes]);
 
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
-      {/* HUD */}
-      <div className="w-full max-w-[460px] flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 text-xs shadow-lg">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
-            <Wrench className="w-4 h-4 text-amber-300" />
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-400">{bp.name}</div>
-            <div className="font-mono text-sm font-extrabold text-white">
-              Màn <span className="text-amber-300">{Math.min(levelIdx + 1, totalLevels)}</span>/{totalLevels}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 font-mono font-bold text-emerald-300">
+    <div data-testid="nutsbolts-game" className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
+      {/* HUD unboxed */}
+      <div className="w-full max-w-[450px] flex flex-wrap items-center justify-between gap-2.5 px-1 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-slate-300">
+          <span className="font-semibold text-white">{bp.name}</span>
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
+          <span>
+            Màn{' '}
+            <strong className="font-mono text-amber-300 tabular-nums">
+              {Math.min(levelIdx + 1, totalLevels)}/{totalLevels}
+            </strong>
+          </span>
+          <span className="text-slate-600" aria-hidden="true">
+            ·
+          </span>
+          <span className="font-mono font-bold text-emerald-300 tabular-nums">
             Còn {attachedBars.length} thanh
           </span>
-          <button
-            type="button"
-            disabled={disabled || levelCleared}
-            onClick={() => loadLevel(levelIdx)}
-            title="Xếp lại màn (phím R)"
-            className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition active:scale-95"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Xếp lại màn
-            <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
-              R
-            </kbd>
-          </button>
         </div>
+
+        <button
+          type="button"
+          disabled={disabled || levelCleared}
+          onClick={() => loadLevel(levelIdx)}
+          title="Xếp lại màn (phím R)"
+          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-cyan-300 font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 transition active:scale-95"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Xếp lại màn</span>
+          <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+            R
+          </kbd>
+        </button>
       </div>
 
       <NutsBoltsBoard
         bp={bp}
         boltedHoles={boltedHoles}
         blockedHoleSet={blockedHoleSet}
+        openTargetHoles={openTargetHoles}
         selectedHoleId={selectedHoleId}
         shakeHoleId={shakeHoleId}
         blockedWarn={blockedWarn}
@@ -284,6 +321,7 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
         attachedBars={attachedBars}
         holeMap={holeMap}
         fallingBars={fallingBars}
+        detachFlashes={detachFlashes}
         levelCleared={levelCleared}
         wonAll={wonAll}
         levelIdx={levelIdx}
@@ -295,7 +333,7 @@ export function NutsBoltsGame({ config, disabled, onScoreChange, onFinish }: Nut
       </p>
 
       {wonAll && (
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold animate-pop">
+        <div className="inline-flex items-center gap-2 text-emerald-300 text-sm font-bold animate-pop">
           <Sparkles className="w-4 h-4" /> Hoàn thành xuất sắc toàn bộ màn Tháo Ốc!
         </div>
       )}

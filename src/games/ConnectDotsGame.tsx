@@ -6,6 +6,7 @@ import { ConnectDotsToolbar } from './connectdots/ConnectDotsToolbar';
 import { generateHamiltonianPuzzle, sameCell } from './connectdots/puzzle';
 import { useGameHotkeys } from '../shared/useGameHotkeys';
 import type { Cell, ConnectDotsGameProps } from './connectdots/types';
+import { computeActiveFlowTip, detectNewlyCompletedColors } from './tier3Logic';
 
 export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: ConnectDotsGameProps) {
   const { seed, levels: totalLevels, gridSize = 6, difficulty = 'medium' } = config;
@@ -25,12 +26,16 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
   const level = puzzles[levelIdx] ?? puzzles[0];
   const [paths, setPaths] = useState<Record<number, Cell[]>>({});
   const [drawingColor, setDrawingColor] = useState<number | null>(null);
+  const [justCompletedColor, setJustCompletedColor] = useState<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const prevCompletedRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     setLevelIdx(0);
     setPaths({});
     setDrawingColor(null);
+    setJustCompletedColor(null);
+    prevCompletedRef.current = new Set();
   }, [puzzles]);
 
   const endpointMap = useMemo(() => {
@@ -41,35 +46,6 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
     }
     return map;
   }, [level]);
-
-  const connectedPairs = useMemo(() => {
-    let cnt = 0;
-    for (const p of level.pairs) {
-      const line = paths[p.color];
-      if (!line || line.length < 2) continue;
-      const first = line[0];
-      const last = line[line.length - 1];
-      if ((sameCell(first, p.a) && sameCell(last, p.b)) || (sameCell(first, p.b) && sameCell(last, p.a))) {
-        cnt++;
-      }
-    }
-    return cnt;
-  }, [level, paths]);
-
-  const levelDone = connectedPairs === level.pairs.length;
-  const clearedCount = levelIdx + (levelDone ? 1 : 0);
-  const wonAll = clearedCount >= totalLevels && levelDone;
-
-  const clearBoard = useCallback(() => {
-    if (disabled || levelDone) return;
-    setPaths({});
-    setDrawingColor(null);
-  }, [disabled, levelDone]);
-
-  useGameHotkeys({
-    KeyR: clearBoard,
-    Escape: () => setDrawingColor(null),
-  });
 
   const completedColors = useMemo(() => {
     const s = new Set<number>();
@@ -85,6 +61,36 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
     return s;
   }, [level, paths]);
 
+  useEffect(() => {
+    const newly = detectNewlyCompletedColors(prevCompletedRef.current, completedColors);
+    prevCompletedRef.current = new Set(completedColors);
+    if (newly.length === 0) return;
+    const latestColor = newly[newly.length - 1];
+    setJustCompletedColor(latestColor);
+    const id = window.setTimeout(() => {
+      setJustCompletedColor((cur) => (cur === latestColor ? null : cur));
+    }, 520);
+    return () => window.clearTimeout(id);
+  }, [completedColors]);
+
+  const connectedPairs = completedColors.size;
+  const levelDone = connectedPairs === level.pairs.length;
+  const clearedCount = levelIdx + (levelDone ? 1 : 0);
+  const wonAll = clearedCount >= totalLevels && levelDone;
+
+  const clearBoard = useCallback(() => {
+    if (disabled || levelDone) return;
+    setPaths({});
+    setDrawingColor(null);
+    setJustCompletedColor(null);
+    prevCompletedRef.current = new Set();
+  }, [disabled, levelDone]);
+
+  useGameHotkeys({
+    KeyR: clearBoard,
+    Escape: () => setDrawingColor(null),
+  });
+
   const filledCellsCount = useMemo(() => {
     const seen = new Set<string>();
     for (const arr of Object.values(paths)) {
@@ -94,6 +100,11 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
     return seen.size;
   }, [paths]);
   const coveragePct = Math.round((filledCellsCount / (level.size * level.size)) * 100);
+
+  const activeTipInfo = useMemo(
+    () => computeActiveFlowTip(paths, level.pairs, drawingColor),
+    [paths, level.pairs, drawingColor],
+  );
 
   useEffect(() => {
     const prog = Math.min(
@@ -112,7 +123,9 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
       setLevelIdx((i) => i + 1);
       setPaths({});
       setDrawingColor(null);
-    }, 380);
+      setJustCompletedColor(null);
+      prevCompletedRef.current = new Set();
+    }, 440);
     return () => clearTimeout(id);
   }, [levelDone, levelIdx, totalLevels]);
 
@@ -221,7 +234,7 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
   }
 
   return (
-    <div className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
+    <div data-testid="connectdots-game" className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
       <ConnectDotsToolbar
         levelIdx={levelIdx}
         totalLevels={totalLevels}
@@ -240,6 +253,8 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
         paths={paths}
         drawingColor={drawingColor}
         completedColors={completedColors}
+        justCompletedColor={justCompletedColor}
+        targetHighlightCell={activeTipInfo?.targetCell as Cell | null ?? null}
         levelDone={levelDone}
         wonAll={wonAll}
         onPointerDown={handleBoardPointerDown}
@@ -250,7 +265,7 @@ export function ConnectDotsGame({ config, disabled, onScoreChange, onFinish }: C
       </p>
 
       {wonAll && (
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold animate-pop">
+        <div className="inline-flex items-center gap-2 text-emerald-300 text-sm font-bold animate-pop">
           <Sparkles className="w-4 h-4" /> Đã nối hoàn hảo toàn bộ các màn!
         </div>
       )}

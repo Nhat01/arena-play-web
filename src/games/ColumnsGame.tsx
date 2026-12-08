@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRng } from '../shared/rng';
+import { computeColumnsDropDistances, type ShatterCell } from './tier2Logic';
 import { applyGravityBoard, findMatches } from './columns/board';
 import { ColumnsBoard } from './columns/ColumnsBoard';
 import { ColumnsControls } from './columns/ColumnsControls';
@@ -25,9 +26,15 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
   const [active, setActive] = useState<ActiveColumn | null>(null);
   const [nextGems, setNextGems] = useState<[number, number, number]>([1, 2, 3]);
   const [flashing, setFlashing] = useState<Set<string>>(() => new Set());
+  const [dropRows, setDropRows] = useState<number[][] | null>(null);
+  const [dropGen, setDropGen] = useState(0);
+  const [cycleGen, setCycleGen] = useState(0);
+  const [dropImpactGen, setDropImpactGen] = useState(0);
+  const [shatterCells, setShatterCells] = useState<ShatterCell[]>([]);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
   const [bannerText, setBannerText] = useState<string | null>(null);
+  const [bannerSeq, setBannerSeq] = useState(0);
   const [resolving, setResolving] = useState(false);
   const [gameOver, setGameOver] = useState(false);
 
@@ -38,9 +45,24 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
   const scoreRef = useRef(0);
+  const timersRef = useRef<number[]>([]);
+  const sessionRef = useRef(0);
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+  }, []);
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
 
   // Khởi tạo ván chơi từ seed
   useEffect(() => {
+    sessionRef.current += 1;
+    clearTimers();
     rngRef.current = createRng(seed);
     const empty = Array.from({ length: rows }, () => Array(cols).fill(0));
     setBoard(empty);
@@ -49,13 +71,24 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
     setActive({ col: Math.floor(cols / 2), row: 0, gems: first });
     setNextGems(second);
     setFlashing(new Set());
+    setDropRows(null);
+    setDropGen(0);
+    setCycleGen(0);
+    setDropImpactGen(0);
+    setShatterCells([]);
     setScore(0);
     scoreRef.current = 0;
     setCombo(0);
     setBannerText(null);
+    setBannerSeq(0);
     setResolving(false);
     setGameOver(false);
-  }, [seed, rows, cols, nextTriplet]);
+
+    return () => {
+      sessionRef.current += 1;
+      clearTimers();
+    };
+  }, [seed, rows, cols, nextTriplet, clearTimers]);
 
   const spawnNext = useCallback(
     (curBoard: number[][]) => {
@@ -69,6 +102,7 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
         return;
       }
       setActive({ col: spawnCol, row: 0, gems: nextGems });
+      setCycleGen(0);
       setNextGems(nextTriplet());
     },
     [cols, nextGems, nextTriplet],
@@ -85,14 +119,17 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
         return;
       }
 
+      const mySession = sessionRef.current;
       setResolving(true);
       let working = initialBoard;
       let chain = 1;
 
       const step = () => {
+        if (mySession !== sessionRef.current) return;
         const matches = findMatches(working, rows, cols);
         if (matches.size === 0) {
           setFlashing(new Set());
+          setDropRows(null);
           setResolving(false);
           spawnNext(working);
           return;
@@ -113,6 +150,10 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
         } else {
           setBannerText(`+${gained}`);
         }
+        setBannerSeq((s) => s + 1);
+        scheduleTimer(() => {
+          if (mySession === sessionRef.current) setBannerText(null);
+        }, 900);
 
         const progDenom = targetScore ?? 5000;
         onScoreRef.current(nextScore, Math.min(1, nextScore / progDenom));
@@ -125,7 +166,9 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
           return;
         }
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
+          if (mySession !== sessionRef.current) return;
+          const { dropRows: nextDrops, shattered } = computeColumnsDropDistances(working, matches, rows, cols);
           const cleared = working.map((r) => r.slice());
           for (const key of matches) {
             const [mr, mc] = key.split(',').map(Number);
@@ -133,15 +176,21 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
           }
           working = applyGravityBoard(cleared, rows, cols);
           setFlashing(new Set());
+          setShatterCells(shattered);
+          setDropRows(nextDrops);
+          setDropGen((g) => g + 1);
           setBoard(working);
+          scheduleTimer(() => {
+            if (mySession === sessionRef.current) setShatterCells([]);
+          }, 240);
           chain++;
-          window.setTimeout(step, 140);
-        }, 210);
+          scheduleTimer(step, 190);
+        }, 200);
       };
 
       step();
     },
-    [rows, cols, spawnNext, targetScore],
+    [rows, cols, spawnNext, targetScore, scheduleTimer],
   );
 
   const lockColumn = useCallback(
@@ -188,6 +237,7 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
       } else if (action === 'cycle') {
         // Xoay thứ tự 3 viên ngọc trong cột (viên dưới lên trên)
         setActive({ col, row, gems: [gems[2], gems[0], gems[1]] });
+        setCycleGen((g) => g + 1);
       } else if (action === 'down') {
         if (row + 1 < rows && board[row + 1][col] === 0) {
           setActive({ col, row: row + 1, gems });
@@ -197,6 +247,7 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
       } else if (action === 'drop') {
         let landR = row;
         while (landR + 1 < rows && board[landR + 1][col] === 0) landR++;
+        setDropImpactGen((g) => g + 1);
         lockColumn(col, landR, gems);
       }
     },
@@ -236,7 +287,7 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
+    <div data-testid="columns-game" className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
       <BlitzTargetBar score={score} targetScore={targetScore} />
 
       <MobileBlitzHud score={score} combo={combo} nextGems={nextGems} />
@@ -259,7 +310,13 @@ export function ColumnsGame({ config, disabled, onScoreChange, onFinish }: Colum
           active={active}
           ghostRow={ghostRow}
           flashing={flashing}
+          dropRows={dropRows}
+          dropGen={dropGen}
+          cycleGen={cycleGen}
+          dropImpactGen={dropImpactGen}
+          shatterCells={shatterCells}
           bannerText={bannerText}
+          bannerSeq={bannerSeq}
           gameOver={gameOver}
           score={score}
           targetScore={targetScore}

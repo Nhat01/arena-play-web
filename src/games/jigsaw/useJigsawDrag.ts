@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { createRng } from '../../shared/rng';
+import {
+  findMagneticSnapPreview,
+  isPointInRect,
+  removePiecesFromBoard,
+  type SnapPreviewSlot,
+} from '../tier2Logic';
 import { CELL } from './piece';
 import { computeDropCluster } from './dropLogic';
 import type { DragState, PieceDef, PlacedPiece } from './types';
@@ -12,6 +18,7 @@ interface UseJigsawDragArgs {
   boardPieces: Record<number, PlacedPiece>;
   disabled: boolean;
   frameRef: RefObject<HTMLDivElement | null>;
+  trayRef: RefObject<HTMLDivElement | null>;
   setBoardPieces: Dispatch<SetStateAction<Record<number, PlacedPiece>>>;
   setZOrder: Dispatch<SetStateAction<number[]>>;
   setSnapFlashGroup: Dispatch<SetStateAction<number | null>>;
@@ -19,7 +26,7 @@ interface UseJigsawDragArgs {
   resetKey: unknown;
 }
 
-/** Quản lý trạng thái kéo thả mảnh jigsaw: từ khay lẫn cụm đã đặt trên bàn. */
+/** Quản lý kéo thả mảnh jigsaw: từ khay lên khung, giữa bàn, và kéo trả về khay. */
 export function useJigsawDrag({
   cols,
   rows,
@@ -28,6 +35,7 @@ export function useJigsawDrag({
   boardPieces,
   disabled,
   frameRef,
+  trayRef,
   setBoardPieces,
   setZOrder,
   setSnapFlashGroup,
@@ -35,9 +43,13 @@ export function useJigsawDrag({
 }: UseJigsawDragArgs) {
   const nextGroupIdRef = useRef(1);
   const [dragState, setDragState] = useState<DragState | null>(null);
+  const [snapPreview, setSnapPreview] = useState<SnapPreviewSlot[]>([]);
+  const [isOverTray, setIsOverTray] = useState(false);
 
   useEffect(() => {
     nextGroupIdRef.current = 1;
+    setSnapPreview([]);
+    setIsOverTray(false);
   }, [resetKey]);
 
   const getCellPx = useCallback(() => {
@@ -55,6 +67,14 @@ export function useJigsawDrag({
       return { x, y, rect };
     },
     [cols, rows, frameRef],
+  );
+
+  const checkOverTray = useCallback(
+    (clientX: number, clientY: number) => {
+      const rect = trayRef.current?.getBoundingClientRect() ?? null;
+      return isPointInRect(clientX, clientY, rect, 6);
+    },
+    [trayRef],
   );
 
   // Thả mảnh/cụm mảnh lên bàn và tự kiểm tra liên kết với các mảnh hàng xóm
@@ -77,7 +97,7 @@ export function useJigsawDrag({
         if (result.mergedGroupId !== null) {
           const mergedId = result.mergedGroupId;
           setSnapFlashGroup(mergedId);
-          setTimeout(() => setSnapFlashGroup(null), 350);
+          setTimeout(() => setSnapFlashGroup(null), 380);
         }
         return result.next;
       });
@@ -94,19 +114,53 @@ export function useJigsawDrag({
       const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
       const moved = dragState.moved || dist > 4;
       setDragState((prev) => (prev ? { ...prev, clientX: e.clientX, clientY: e.clientY, moved } : null));
+
+      if (moved) {
+        const overTray = checkOverTray(e.clientX, e.clientY);
+        setIsOverTray(overTray);
+        if (overTray) {
+          setSnapPreview([]);
+          return;
+        }
+        const pt = clientToBoard(e.clientX - dragState.grabOffsetX, e.clientY - dragState.grabOffsetY);
+        if (pt) {
+          const preview = findMagneticSnapPreview({
+            boardPieces,
+            pieceIds: dragState.pieceIds,
+            anchorId: dragState.anchorId,
+            anchorBoardX: pt.x - CELL / 2,
+            anchorBoardY: pt.y - CELL / 2,
+            pieces,
+            cols,
+            rows,
+          });
+          setSnapPreview(preview);
+        } else {
+          setSnapPreview([]);
+        }
+      }
     };
 
     const onUp = (e: PointerEvent) => {
       if (dragState.moved) {
-        const pt = clientToBoard(e.clientX - dragState.grabOffsetX, e.clientY - dragState.grabOffsetY);
-        if (pt) {
-          // Chuyển tâm ô vuông core thành góc trên-trái
-          dropClusterOnBoard(
-            dragState.pieceIds,
-            dragState.anchorId,
-            pt.x - CELL / 2,
-            pt.y - CELL / 2,
-          );
+        const overTray = checkOverTray(e.clientX, e.clientY);
+        if (overTray) {
+          if (dragState.source === 'board') {
+            const idsToReturn = dragState.pieceIds;
+            setBoardPieces((prev) => removePiecesFromBoard(prev, idsToReturn));
+            setZOrder((prev) => prev.filter((x) => !idsToReturn.includes(x)));
+          }
+        } else {
+          const pt = clientToBoard(e.clientX - dragState.grabOffsetX, e.clientY - dragState.grabOffsetY);
+          if (pt) {
+            // Chuyển tâm ô vuông core thành góc trên-trái
+            dropClusterOnBoard(
+              dragState.pieceIds,
+              dragState.anchorId,
+              pt.x - CELL / 2,
+              pt.y - CELL / 2,
+            );
+          }
         }
       } else if (dragState.source === 'tray') {
         // Click nhanh vào 1 mảnh trong khay -> đặt vào giữa khung để kéo tiếp
@@ -115,6 +169,8 @@ export function useJigsawDrag({
         const ry = rng.int(Math.floor(CELL * 0.5), Math.max(CELL, (rows - 1) * CELL));
         dropClusterOnBoard([dragState.anchorId], dragState.anchorId, rx, ry);
       }
+      setSnapPreview([]);
+      setIsOverTray(false);
       setDragState(null);
     };
 
@@ -126,7 +182,7 @@ export function useJigsawDrag({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [dragState, clientToBoard, dropClusterOnBoard, cols, rows]);
+  }, [dragState, clientToBoard, checkOverTray, dropClusterOnBoard, cols, rows, boardPieces, pieces, setBoardPieces, setZOrder]);
 
   function handleBoardPiecePointerDown(e: React.PointerEvent<HTMLDivElement>, id: number) {
     if (disabled) return;
@@ -176,5 +232,5 @@ export function useJigsawDrag({
     });
   }
 
-  return { dragState, handleBoardPiecePointerDown, handleTrayPiecePointerDown };
+  return { dragState, snapPreview, isOverTray, handleBoardPiecePointerDown, handleTrayPiecePointerDown };
 }

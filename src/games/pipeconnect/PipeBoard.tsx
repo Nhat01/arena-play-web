@@ -6,6 +6,7 @@ interface PipeBoardProps {
   level: PipeLevel;
   tiles: PipeTile[][];
   wet: Set<string>;
+  wetDist: Map<string, number>;
   connected: boolean;
   wonAll: boolean;
   levelIdx: number;
@@ -13,8 +14,18 @@ interface PipeBoardProps {
   onRotate: (r: number, c: number) => void;
 }
 
-/** Bàn ống nước gồm van nguồn, lưới ống và bể chứa. */
-export function PipeBoard({ level, tiles, wet, connected, wonAll, levelIdx, disabled, onRotate }: PipeBoardProps) {
+/** Bàn ống nước gồm van nguồn, lưới ống xoay đàn hồi và bể chứa dâng nước. */
+export function PipeBoard({
+  level,
+  tiles,
+  wet,
+  wetDist,
+  connected,
+  wonAll,
+  levelIdx,
+  disabled,
+  onRotate,
+}: PipeBoardProps) {
   return (
     <div className="relative w-full max-w-[490px] flex items-stretch gap-1 sm:gap-1.5">
       {/* Left Source Valve Column */}
@@ -47,7 +58,9 @@ export function PipeBoard({ level, tiles, wet, connected, wonAll, levelIdx, disa
         >
           {tiles.map((row, r) =>
             row.map((tile, c) => {
-              const isWet = wet.has(`${r},${c}`);
+              const key = `${r},${c}`;
+              const isWet = wet.has(key);
+              const dist = wetDist.get(key) ?? 0;
               const isBlocked = tile.baseMask === 0;
               const isSourceCell = r === level.sourceRow && c === 0;
               const isSinkCell = r === level.sinkRow && c === level.size - 1;
@@ -62,25 +75,30 @@ export function PipeBoard({ level, tiles, wet, connected, wonAll, levelIdx, disa
                     e.preventDefault();
                     onRotate(r, c);
                   }}
+                  style={isWet ? { transitionDelay: `${Math.min(dist * 18, 160)}ms` } : undefined}
+                  aria-label={`Ô ống (${r + 1}, ${c + 1})`}
                   className={`relative rounded-xl overflow-hidden transition-colors duration-150 touch-manipulation ${
                     isBlocked
                       ? 'bg-slate-900/90 border border-slate-800 cursor-default'
-                      : isWet
-                        ? 'bg-cyan-950/60 border border-cyan-400/60 cursor-pointer shadow-[inset_0_0_14px_rgba(34,211,238,0.28)]'
-                        : isSourceCell
-                          ? 'bg-slate-800/90 hover:bg-slate-800 border-2 border-cyan-500/60 cursor-pointer'
-                          : isSinkCell
-                            ? 'bg-slate-800/90 hover:bg-slate-800 border-2 border-emerald-500/60 cursor-pointer'
-                            : 'bg-slate-800/75 hover:bg-slate-800 border border-slate-700/70 cursor-pointer'
+                      : connected && isWet
+                        ? 'bg-emerald-950/65 border border-emerald-400/75 cursor-default shadow-[inset_0_0_16px_rgba(52,211,153,0.35)]'
+                        : isWet
+                          ? 'bg-cyan-950/60 border border-cyan-400/60 cursor-pointer shadow-[inset_0_0_14px_rgba(34,211,238,0.28)]'
+                          : isSourceCell
+                            ? 'bg-slate-800/90 hover:bg-slate-800 border-2 border-cyan-500/60 cursor-pointer'
+                            : isSinkCell
+                              ? 'bg-slate-800/90 hover:bg-slate-800 border-2 border-emerald-500/60 cursor-pointer'
+                              : 'bg-slate-800/75 hover:bg-slate-800 border border-slate-700/70 cursor-pointer active:scale-95'
                   }`}
                 >
                   <div
-                    className="w-full h-full transition-transform duration-200 ease-out"
+                    className="w-full h-full transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
                     style={{ transform: `rotate(${tile.rotSteps * 90}deg)` }}
                   >
                     <PipeSvg
                       baseMask={tile.baseMask}
                       isWet={isWet}
+                      connected={connected}
                       isSource={isSourceCell}
                       isSink={isSinkCell}
                     />
@@ -129,7 +147,7 @@ export function PipeBoard({ level, tiles, wet, connected, wonAll, levelIdx, disa
           <div key={r} className="flex items-center justify-start">
             {r === level.sinkRow && (
               <div
-                className={`w-full h-8 sm:h-9 rounded-r-xl border transition-all duration-300 flex items-center justify-center relative ${
+                className={`w-full h-8 sm:h-9 rounded-r-xl border transition-all duration-300 flex items-center justify-center relative overflow-hidden ${
                   connected
                     ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 border-emerald-200 shadow-[0_0_20px_rgba(52,211,153,0.85)]'
                     : 'bg-slate-800 border-emerald-500/60'
@@ -141,7 +159,7 @@ export function PipeBoard({ level, tiles, wet, connected, wonAll, levelIdx, disa
                   }`}
                 />
                 <Droplets
-                  className={`w-4 h-4 ${connected ? 'text-slate-950 animate-bounce' : 'text-emerald-400'}`}
+                  className={`w-4 h-4 relative z-10 ${connected ? 'text-slate-950 animate-bounce' : 'text-emerald-400'}`}
                 />
               </div>
             )}

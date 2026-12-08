@@ -31,7 +31,9 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
   onFinishRef.current = onFinish;
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
+  const popTimerRef = useRef<number | null>(null);
 
+  const dirtyRef = useRef(true);
   const stateRef = useRef<BubbleGameState | null>(null);
 
   const pickActiveColor = useCallback(
@@ -51,6 +53,10 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
 
   // Khởi tạo màn chơi xác định từ seed
   useEffect(() => {
+    if (popTimerRef.current) {
+      window.clearTimeout(popTimerRef.current);
+      popTimerRef.current = null;
+    }
     const rng = createRng(seed);
     const maxRows = 13;
     const grid: number[][] = Array.from({ length: maxRows }, (_, r) => Array(rowCols(r, 0)).fill(0));
@@ -71,11 +77,14 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
       nextColor: nxt,
       bullet: null,
       particles: [],
+      rings: [],
       falling: [],
       shotsWithoutPop: 0,
+      recoil: 0,
       score: 0,
       ended: null,
     };
+    dirtyRef.current = true;
     setScore(0);
     setNextColor(nxt);
     setShotsLeftToDrop(6);
@@ -100,13 +109,18 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
     } else {
       ang = Math.max(minAng, Math.min(maxAng, ang));
     }
-    st.angle = ang;
+    if (Math.abs(st.angle - ang) > 0.002) {
+      st.angle = ang;
+      dirtyRef.current = true;
+    }
   }, []);
 
   const fireBullet = useCallback(() => {
     const st = stateRef.current;
     if (!st || st.ended || st.bullet || disabledRef.current) return;
     const speed = 15;
+    st.recoil = 1;
+    dirtyRef.current = true;
     st.bullet = {
       x: CANNON_X + Math.cos(st.angle) * 28,
       y: CANNON_Y + Math.sin(st.angle) * 28,
@@ -116,7 +130,7 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
     };
   }, []);
 
-  // Vòng lặp game (RAF)
+  // Vòng lặp game (RAF) - chỉ vẽ lại khi có chuyển động, nhắm bắn hoặc hiệu ứng
   useEffect(() => {
     let rafId = 0;
 
@@ -126,12 +140,14 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
       st.score += pts;
       setScore(st.score);
       setScorePop(`+${pts}`);
-      window.setTimeout(() => setScorePop(null), 850);
+      if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+      popTimerRef.current = window.setTimeout(() => setScorePop(null), 850);
 
       const denom = targetScore ?? 2000;
       onScoreRef.current(st.score, Math.min(1, st.score / denom));
       if (targetScore != null && st.score >= targetScore && !disabledRef.current && !st.ended) {
         st.ended = 'won';
+        dirtyRef.current = true;
         setGameOver('won');
         onFinishRef.current({ score: st.score });
       }
@@ -140,6 +156,7 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
     const handleSnap = (bx: number, by: number, color: number) => {
       const st = stateRef.current;
       if (!st) return;
+      dirtyRef.current = true;
       snapBullet(st, bx, by, color, {
         colors,
         initialRows,
@@ -149,6 +166,7 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
         onNextColorChange: setNextColor,
         onLost: () => {
           st.ended = 'lost';
+          dirtyRef.current = true;
           setGameOver('lost');
           if (!disabledRef.current) {
             onFinishRef.current({ score: st.score });
@@ -157,76 +175,100 @@ export function useBubbleShooter({ config, disabled, onScoreChange, onFinish }: 
       });
     };
 
-    const tick = () => {
+    const tick = (nowMs: number) => {
       const canvas = canvasRef.current;
       const st = stateRef.current;
       if (canvas && st) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          // Cập nhật vật lý cho bóng đang bay
-          if (st.bullet && !st.ended) {
-            const subSteps = 3;
-            for (let s = 0; s < subSteps; s++) {
-              if (!st.bullet) break;
-              st.bullet.x += st.bullet.vx / subSteps;
-              st.bullet.y += st.bullet.vy / subSteps;
+        const hasActiveSim =
+          Boolean(st.bullet && !st.ended) ||
+          st.recoil > 0 ||
+          st.particles.length > 0 ||
+          st.rings.length > 0 ||
+          st.falling.length > 0;
 
-              if (st.bullet.x <= R) {
-                st.bullet.x = R;
-                st.bullet.vx = Math.abs(st.bullet.vx);
-              } else if (st.bullet.x >= W - R) {
-                st.bullet.x = W - R;
-                st.bullet.vx = -Math.abs(st.bullet.vx);
-              }
+        if (hasActiveSim || dirtyRef.current) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            if (st.recoil > 0) {
+              st.recoil = Math.max(0, st.recoil - 0.14);
+            }
 
-              if (st.bullet.y <= R + 6) {
-                handleSnap(st.bullet.x, R + 6, st.bullet.color);
-                break;
-              }
+            if (st.bullet && !st.ended) {
+              const subSteps = 3;
+              for (let s = 0; s < subSteps; s++) {
+                if (!st.bullet) break;
+                st.bullet.x += st.bullet.vx / subSteps;
+                st.bullet.y += st.bullet.vy / subSteps;
 
-              let hit = false;
-              for (let r = 0; r < st.grid.length && !hit; r++) {
-                for (let c = 0; c < st.grid[r].length; c++) {
-                  if (st.grid[r][c] > 0) {
-                    const pos = cellCenter(r, c, st.parity);
-                    if (Math.hypot(st.bullet.x - pos.x, st.bullet.y - pos.y) <= R * 1.84) {
-                      hit = true;
-                      break;
+                if (st.bullet.x <= R) {
+                  st.bullet.x = R;
+                  st.bullet.vx = Math.abs(st.bullet.vx);
+                } else if (st.bullet.x >= W - R) {
+                  st.bullet.x = W - R;
+                  st.bullet.vx = -Math.abs(st.bullet.vx);
+                }
+
+                if (st.bullet.y <= R + 6) {
+                  handleSnap(st.bullet.x, R + 6, st.bullet.color);
+                  break;
+                }
+
+                let hit = false;
+                for (let r = 0; r < st.grid.length && !hit; r++) {
+                  for (let c = 0; c < st.grid[r].length; c++) {
+                    if (st.grid[r][c] > 0) {
+                      const pos = cellCenter(r, c, st.parity);
+                      if (Math.hypot(st.bullet.x - pos.x, st.bullet.y - pos.y) <= R * 1.84) {
+                        hit = true;
+                        break;
+                      }
                     }
                   }
                 }
-              }
-              if (hit && st.bullet) {
-                handleSnap(st.bullet.x, st.bullet.y, st.bullet.color);
-                break;
+                if (hit && st.bullet) {
+                  handleSnap(st.bullet.x, st.bullet.y, st.bullet.color);
+                  break;
+                }
               }
             }
-          }
 
-          // Cập nhật hạt & bóng rơi
-          for (let i = st.particles.length - 1; i >= 0; i--) {
-            const pt = st.particles[i];
-            pt.x += pt.vx;
-            pt.y += pt.vy;
-            pt.alpha -= 0.04;
-            if (pt.alpha <= 0) st.particles.splice(i, 1);
-          }
-          for (let i = st.falling.length - 1; i >= 0; i--) {
-            const fb = st.falling[i];
-            fb.x += fb.vx;
-            fb.y += fb.vy;
-            fb.vy += 0.42;
-            if (fb.y > H + R) st.falling.splice(i, 1);
-          }
+            for (let i = st.particles.length - 1; i >= 0; i--) {
+              const pt = st.particles[i];
+              pt.x += pt.vx;
+              pt.y += pt.vy;
+              pt.alpha -= 0.04;
+              if (pt.alpha <= 0) st.particles.splice(i, 1);
+            }
+            for (let i = st.rings.length - 1; i >= 0; i--) {
+              const rg = st.rings[i];
+              rg.radius += (rg.maxRadius - rg.radius) * 0.22;
+              rg.alpha -= 0.065;
+              if (rg.alpha <= 0) st.rings.splice(i, 1);
+            }
+            for (let i = st.falling.length - 1; i >= 0; i--) {
+              const fb = st.falling[i];
+              fb.x += fb.vx;
+              fb.y += fb.vy;
+              fb.vy += 0.42;
+              if (fb.y > H + R) st.falling.splice(i, 1);
+            }
 
-          drawArena(ctx, st);
+            drawArena(ctx, st, nowMs);
+            dirtyRef.current = false;
+          }
         }
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (popTimerRef.current) {
+        window.clearTimeout(popTimerRef.current);
+        popTimerRef.current = null;
+      }
+    };
   }, [colors, initialRows, targetScore, pickActiveColor]);
 
   const pct = targetScore != null ? Math.min(100, Math.round((score / targetScore) * 100)) : null;

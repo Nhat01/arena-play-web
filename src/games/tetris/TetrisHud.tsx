@@ -77,7 +77,7 @@ export function DesktopLeftHud({ hud, targetLines }: { hud: TetrisHud; targetLin
       <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2 flex-1 sm:flex-none text-center">
         <div>
           <div className="text-[10px] uppercase text-slate-400">Số Line</div>
-          <div className="font-mono text-lg font-extrabold text-cyan-300">
+          <div className="font-mono tabular-nums text-lg font-extrabold text-cyan-300">
             {hud.lines}
             {targetLines != null ? `/${targetLines}` : ''}
           </div>
@@ -85,13 +85,18 @@ export function DesktopLeftHud({ hud, targetLines }: { hud: TetrisHud; targetLin
         <div className="grid grid-cols-2 gap-1 text-xs">
           <div>
             <div className="text-[10px] text-slate-400">Điểm</div>
-            <div className="font-mono font-bold text-white">{hud.score}</div>
+            <div className="font-mono tabular-nums font-bold text-white">{hud.score}</div>
           </div>
           <div>
             <div className="text-[10px] text-slate-400">Cấp</div>
-            <div className="font-mono font-bold text-amber-300">{hud.level}</div>
+            <div className="font-mono tabular-nums font-bold text-amber-300">{hud.level}</div>
           </div>
         </div>
+        {hud.combo >= 2 && (
+          <div className="text-[11px] font-mono tabular-nums font-bold text-emerald-300">
+            Combo ×{hud.combo}
+          </div>
+        )}
       </div>
     </div>
   );

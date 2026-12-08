@@ -58,6 +58,7 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
   const [locked, setLocked] = useState(false);
   const [moves, setMoves] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [dealSeq, setDealSeq] = useState(1);
 
   const finishedRef = useRef(false);
   const flipTimerRef = useRef<number | null>(null);
@@ -71,6 +72,7 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
     setLocked(false);
     setMoves(0);
     setStreak(0);
+    setDealSeq((s) => s + 1);
     finishedRef.current = false;
 
     return () => {
@@ -158,7 +160,11 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
   const boardWidth = cols * cell + GAP * (cols - 1);
 
   return (
-    <div ref={wrapRef} className="w-full flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
+    <div
+      ref={wrapRef}
+      data-testid="memorymatch-game"
+      className="w-full flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none"
+    >
       <MemoryMatchStyles />
 
       <div className="w-full flex flex-col items-center gap-3.5" style={{ maxWidth: Math.max(boardWidth, 300) }}>
@@ -185,7 +191,10 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
             <MemoryCard
               key={idx}
               idx={idx}
+              cardKind={cardKind}
               icon={CARD_ICONS[cardKind % CARD_ICONS.length]}
+              dealSeq={dealSeq}
+              dealDelayMs={Math.min(idx * 14, 320)}
               isOpen={flipped.includes(idx) || matched.has(idx)}
               isDone={matched.has(idx)}
               isWrong={wrongPair !== null && (wrongPair[0] === idx || wrongPair[1] === idx)}
@@ -202,7 +211,7 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
         </p>
 
         {done && (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold animate-pop">
             <Sparkles className="w-4 h-4" /> Hoàn thành tất cả {pairs} cặp hình!
           </div>
         )}

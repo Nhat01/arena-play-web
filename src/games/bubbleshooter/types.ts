@@ -40,6 +40,15 @@ export interface Bullet {
   color: number;
 }
 
+export interface RingEffect {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  alpha: number;
+}
+
 export interface BubbleGameState {
   rng: SeededRng;
   grid: number[][];
@@ -49,8 +58,10 @@ export interface BubbleGameState {
   nextColor: number;
   bullet: Bullet | null;
   particles: Particle[];
+  rings: RingEffect[];
   falling: FallingBubble[];
   shotsWithoutPop: number;
+  recoil: number;
   score: number;
   ended: 'won' | 'lost' | null;
 }

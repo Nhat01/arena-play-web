@@ -5,6 +5,7 @@ import type { DragState, PieceDef, PlacedPiece } from './types';
 
 interface DragPreviewProps {
   dragState: DragState | null;
+  hasSnap: boolean;
   pieces: PieceDef[];
   boardPieces: Record<number, PlacedPiece>;
   rows: number;
@@ -14,7 +15,7 @@ interface DragPreviewProps {
 }
 
 /** Cụm mảnh đang kéo, render qua portal để luôn nổi trên toàn bộ giao diện. */
-export function DragPreview({ dragState, pieces, boardPieces, rows, cols, imageUrl, uid }: DragPreviewProps) {
+export function DragPreview({ dragState, hasSnap, pieces, boardPieces, rows, cols, imageUrl, uid }: DragPreviewProps) {
   if (!dragState?.moved) return null;
 
   return createPortal(
@@ -38,7 +39,7 @@ export function DragPreview({ dragState, pieces, boardPieces, rows, cols, imageU
               top: centerY,
               width: boxPx,
               height: boxPx,
-              transform: 'translate(-50%, -50%)',
+              transform: 'translate(-50%, -50%) scale(1.04)',
             }}
           >
             <PieceSvg
@@ -49,7 +50,12 @@ export function DragPreview({ dragState, pieces, boardPieces, rows, cols, imageU
               uid={uid}
               scope="drag"
               highlight
-              className="w-full h-full drop-shadow-[0_12px_20px_rgba(0,0,0,0.75)]"
+              linked={hasSnap}
+              className={`w-full h-full ${
+                hasSnap
+                  ? 'drop-shadow-[0_12px_22px_rgba(52,211,153,0.65)]'
+                  : 'drop-shadow-[0_14px_22px_rgba(0,0,0,0.75)]'
+              }`}
             />
           </div>
         );

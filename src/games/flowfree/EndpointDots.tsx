@@ -1,28 +1,56 @@
 import { DOT_COLORS } from './constants';
+import { cellKey } from './pathUtils';
 import type { Cell, FlowPair, Point2D } from './types';
 
 interface EndpointDotsProps {
   pairs: FlowPair[];
   completedColors: Set<number>;
+  drawingColor: number | null;
+  justCompletedColor: number | null;
+  targetHighlightKey: string | null;
   ballRad: number;
   getCellCenter: (cell: Cell) => Point2D;
 }
 
-/** Các chấm đầu/cuối của từng cặp, vẽ dạng bóng ngọc 3D. */
-export function EndpointDots({ pairs, completedColors, ballRad, getCellCenter }: EndpointDotsProps) {
+/** Các chấm đầu/cuối của từng cặp, vẽ dạng bóng ngọc 3D với hiệu ứng hoàn thành và khóa mục tiêu. */
+export function EndpointDots({
+  pairs,
+  completedColors,
+  drawingColor,
+  justCompletedColor,
+  targetHighlightKey,
+  ballRad,
+  getCellCenter,
+}: EndpointDotsProps) {
   return (
     <>
       {pairs.map((pair) => {
         const colIdx = (pair.color - 1) % DOT_COLORS.length;
         const col = DOT_COLORS[colIdx];
         const complete = completedColors.has(pair.color);
+        const isDrawing = drawingColor === pair.color;
+        const isJustCompleted = justCompletedColor === pair.color;
+
         return [pair.a, pair.b].map((cell, ei) => {
           const { x: cx, y: cy } = getCellCenter(cell);
-          const rad = ballRad;
+          const rad = isDrawing ? ballRad * 1.06 : ballRad;
           const hx = cx - rad * 0.34;
           const hy = cy - rad * 0.4;
+          const isTargetPartner = targetHighlightKey === cellKey(cell);
+
           return (
             <g key={`dot-${pair.color}-${ei}`} pointerEvents="none">
+              {isJustCompleted && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={rad * 1.25}
+                  fill="none"
+                  stroke={col.light}
+                  strokeWidth={3.5}
+                  className="animate-node-ring"
+                />
+              )}
               {/* bóng đổ mềm dưới chân */}
               <ellipse
                 cx={cx}
@@ -41,6 +69,18 @@ export function EndpointDots({ pairs, completedColors, ballRad, getCellCenter }:
                 opacity={complete ? 0.7 : 0.3}
                 className={complete ? undefined : 'flow-ball-pulse'}
               />
+              {isTargetPartner && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={rad * 1.48}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth={2.5}
+                  strokeDasharray="6 5"
+                  opacity={0.9}
+                />
+              )}
               {/* đế tối làm bóng nổi bật khỏi nền */}
               <circle cx={cx} cy={cy} r={rad * 1.1} fill="#0b1020" stroke="#475569" strokeWidth={1} />
               {/* thân bóng: sáng → màu gốc → tối cùng tông */}

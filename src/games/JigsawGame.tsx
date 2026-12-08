@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
-import { useGameHotkeys } from '../shared/useGameHotkeys';
 import { JIGSAW_PRESETS } from './jigsawPresets';
 import { DragPreview } from './jigsaw/DragPreview';
 import { JigsawBoard } from './jigsaw/JigsawBoard';
 import { JigsawTray } from './jigsaw/JigsawTray';
-import { JigsawToolbar } from './jigsaw/JigsawToolbar';
 import { buildPieces } from './jigsaw/piece';
 import { useJigsawDrag } from './jigsaw/useJigsawDrag';
 import type { JigsawGameProps, PlacedPiece } from './jigsaw/types';
@@ -30,22 +28,24 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
 
   // Các mảnh đang nằm trên bàn chơi tự do (không khóa vị trí cố định)
   const [boardPieces, setBoardPieces] = useState<Record<number, PlacedPiece>>({});
-  const [trayOrder, setTrayOrder] = useState<number[]>(shuffledIds);
-  const [trayFilter, setTrayFilter] = useState<'all' | 'edge'>('all');
-  const [showGhost, setShowGhost] = useState(false);
-  const [showRefModal, setShowRefModal] = useState(false);
   const [zOrder, setZOrder] = useState<number[]>([]);
   const [snapFlashGroup, setSnapFlashGroup] = useState<number | null>(null);
 
   const frameRef = useRef<HTMLDivElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setBoardPieces({});
-    setTrayOrder(shuffledIds);
     setZOrder([]);
   }, [shuffledIds]);
 
-  const { dragState, handleBoardPiecePointerDown, handleTrayPiecePointerDown } = useJigsawDrag({
+  const {
+    dragState,
+    snapPreview,
+    isOverTray,
+    handleBoardPiecePointerDown,
+    handleTrayPiecePointerDown,
+  } = useJigsawDrag({
     cols,
     rows,
     pieces,
@@ -53,6 +53,7 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
     boardPieces,
     disabled,
     frameRef,
+    trayRef,
     setBoardPieces,
     setZOrder,
     setSnapFlashGroup,
@@ -85,42 +86,9 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
   }, [currentScore, isCompleted, totalPieces, disabled, onScoreChange, onFinish]);
 
   const unplacedIds = useMemo(
-    () =>
-      trayOrder.filter((id) => {
-        if (boardPieces[id]) return false;
-        if (trayFilter === 'edge') return pieces[id]?.isEdge;
-        return true;
-      }),
-    [trayOrder, boardPieces, trayFilter, pieces],
+    () => shuffledIds.filter((id) => !boardPieces[id]),
+    [shuffledIds, boardPieces],
   );
-
-  // Thu hồi các mảnh lẻ chưa ghép nhóm về lại khay
-  function returnLooseToTray() {
-    if (disabled) return;
-    setBoardPieces((prev) => {
-      const next: Record<number, PlacedPiece> = {};
-      for (const [idStr, st] of Object.entries(prev)) {
-        if ((groupSizes.get(st.groupId) ?? 0) >= 2) {
-          next[Number(idStr)] = st;
-        }
-      }
-      return next;
-    });
-  }
-
-  const shuffleTray = useCallback(() => {
-    if (disabled) return;
-    const rng = createRng(Date.now() ^ effectiveSeed);
-    setTrayOrder((prev) => rng.shuffle(prev));
-  }, [disabled, effectiveSeed]);
-
-  useGameHotkeys({
-    KeyR: shuffleTray,
-    KeyG: () => {
-      if (!disabled) setShowGhost((v) => !v);
-    },
-    KeyF: returnLooseToTray,
-  });
 
   const orderedBoardIds = useMemo(() => {
     const keys = Object.keys(boardPieces).map(Number);
@@ -129,63 +97,45 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
   }, [boardPieces, zOrder]);
 
   const draggingSet = useMemo(() => new Set(dragState?.moved ? dragState.pieceIds : []), [dragState]);
-  const pct = Math.round((currentScore / totalPieces) * 100);
 
   return (
-    <div className="flex flex-col gap-4 p-3 sm:p-5 select-none">
-      <JigsawToolbar
-        pct={pct}
-        currentScore={currentScore}
-        totalPieces={totalPieces}
-        disabled={disabled}
-        showGhost={showGhost}
-        onReturnLoose={returnLooseToTray}
-        onToggleGhost={() => setShowGhost((v) => !v)}
-        onShowRefChange={setShowRefModal}
+    <div data-testid="jigsaw-game" className="flex flex-col items-center gap-3.5 p-2.5 sm:p-4 select-none w-full">
+      <JigsawBoard
+        frameRef={frameRef}
+        cols={cols}
+        rows={rows}
+        imageUrl={imageUrl}
+        uid={uid}
+        pieces={pieces}
+        orderedBoardIds={orderedBoardIds}
+        boardPieces={boardPieces}
+        groupSizes={groupSizes}
+        snapFlashGroup={snapFlashGroup}
+        snapPreview={snapPreview}
+        isCompleted={isCompleted}
+        draggingSet={draggingSet}
+        showGhost={false}
+        showRefModal={false}
+        onPiecePointerDown={handleBoardPiecePointerDown}
       />
 
-      {/* Main Workspace: Freeform Puzzle Frame + Pieces Tray */}
-      <div className="grid xl:grid-cols-12 gap-4 items-start">
-        <div className="xl:col-span-8 flex justify-center">
-          <JigsawBoard
-            frameRef={frameRef}
-            cols={cols}
-            rows={rows}
-            imageUrl={imageUrl}
-            uid={uid}
-            pieces={pieces}
-            orderedBoardIds={orderedBoardIds}
-            boardPieces={boardPieces}
-            groupSizes={groupSizes}
-            snapFlashGroup={snapFlashGroup}
-            draggingSet={draggingSet}
-            showGhost={showGhost}
-            showRefModal={showRefModal}
-            onPiecePointerDown={handleBoardPiecePointerDown}
-          />
-        </div>
-
-        <JigsawTray
-          pieces={pieces}
-          unplacedIds={unplacedIds}
-          rows={rows}
-          cols={cols}
-          imageUrl={imageUrl}
-          uid={uid}
-          totalPieces={totalPieces}
-          boardCount={Object.keys(boardPieces).length}
-          isCompleted={isCompleted}
-          disabled={disabled}
-          trayFilter={trayFilter}
-          draggingSet={draggingSet}
-          onFilterChange={setTrayFilter}
-          onShuffle={shuffleTray}
-          onTrayPiecePointerDown={handleTrayPiecePointerDown}
-        />
-      </div>
+      <JigsawTray
+        trayRef={trayRef}
+        pieces={pieces}
+        unplacedIds={unplacedIds}
+        rows={rows}
+        cols={cols}
+        imageUrl={imageUrl}
+        uid={uid}
+        isCompleted={isCompleted}
+        isOverTray={isOverTray}
+        draggingSet={draggingSet}
+        onTrayPiecePointerDown={handleTrayPiecePointerDown}
+      />
 
       <DragPreview
         dragState={dragState}
+        hasSnap={snapPreview.length > 0}
         pieces={pieces}
         boardPieces={boardPieces}
         rows={rows}

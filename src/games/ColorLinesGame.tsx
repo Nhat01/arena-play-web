@@ -5,6 +5,7 @@ import { ColorLinesBoard } from './colorlines/ColorLinesBoard';
 import { ColorLinesHud } from './colorlines/ColorLinesHud';
 import { findBallPath, findLines, pickUpcomingSpawns } from './colorlines/logic';
 import type { ColorLinesGameProps, FlyingBall, Pos, SpawnItem } from './colorlines/types';
+import { computeColorLinesPreviewPath } from './tier3Logic';
 
 export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: ColorLinesGameProps) {
   const { seed, size = 9, colors = 7, minLine = 5, targetScore = null } = config;
@@ -22,6 +23,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
   const [grid, setGrid] = useState<number[][]>(initState.g);
   const [spawns, setSpawns] = useState<SpawnItem[]>(initState.nextSpawns);
   const [selected, setSelected] = useState<Pos | null>(null);
+  const [hoverCell, setHoverCell] = useState<Pos | null>(null);
   const [blockedCell, setBlockedCell] = useState<string | null>(null);
   const [animating, setAnimating] = useState(false);
   const [flyingBall, setFlyingBall] = useState<FlyingBall | null>(null);
@@ -41,6 +43,11 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
   const timersRef = useRef<number[]>([]);
   const rafRef = useRef<number>(0);
 
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+  }, []);
+
   useEffect(() => {
     return () => {
       for (const id of timersRef.current) window.clearTimeout(id);
@@ -57,6 +64,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
     setGrid(initState.g.map((r) => r.slice()));
     setSpawns(initState.nextSpawns);
     setSelected(null);
+    setHoverCell(null);
     setBlockedCell(null);
     setAnimating(false);
     setFlyingBall(null);
@@ -80,7 +88,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
       scoreRef.current = nextScore;
       setScore(nextScore);
       setScorePop(`+${pts}`);
-      setTimeout(() => setScorePop(null), 900);
+      schedule(() => setScorePop(null), 900);
 
       const denom = targetScore ?? 200;
       onScoreRef.current(nextScore, Math.min(1, nextScore / denom));
@@ -92,13 +100,8 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
       }
       return false;
     },
-    [minLine, targetScore],
+    [minLine, targetScore, schedule],
   );
-
-  function schedule(fn: () => void, ms: number) {
-    const id = window.setTimeout(fn, ms);
-    timersRef.current.push(id);
-  }
 
   function finishTurnAfterMove(boardAfterMove: number[][]) {
     // Kiểm tra có tạo thành hàng >= minLine sau khi di chuyển không
@@ -203,6 +206,7 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
 
     const movingColor = grid[selected[0]][selected[1]];
     setSelected(null);
+    setHoverCell(null);
     setAnimating(true);
 
     // Nhấc viên bi khỏi ô xuất phát và lướt mượt 60fps bằng requestAnimationFrame dọc theo đường BFS
@@ -253,8 +257,15 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
     return m;
   }, [spawns]);
 
+  const previewPath = useMemo(() => {
+    if (animating || gameOver || disabled) return [];
+    return computeColorLinesPreviewPath(grid, selected, hoverCell);
+  }, [animating, gameOver, disabled, grid, selected, hoverCell]);
+
+  const previewColor = selected ? grid[selected[0]]?.[selected[1]] ?? 0 : 0;
+
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
+    <div data-testid="colorlines-game" className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
       <ColorLinesHud score={score} targetScore={targetScore} spawns={spawns} />
 
       <ColorLinesBoard
@@ -265,12 +276,15 @@ export function ColorLinesGame({ config, disabled, onScoreChange, onFinish }: Co
         poppingKeys={poppingKeys}
         spawnedKeys={spawnedKeys}
         spawnMap={spawnMap}
+        previewPath={previewPath}
+        previewColor={previewColor}
         flyingBall={flyingBall}
         scorePop={scorePop}
         gameOver={gameOver}
         score={score}
         targetScore={targetScore}
         disabled={disabled}
+        onCellHover={setHoverCell}
         onCellPress={handleCellPress}
       />
 

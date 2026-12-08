@@ -45,3 +45,10 @@ export interface Beam {
   id: number;
   path: Point[];
 }
+
+export interface PoppingTile {
+  id: number;
+  r: number;
+  c: number;
+  kind: number;
+}

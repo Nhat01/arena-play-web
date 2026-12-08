@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
-import type { RefObject } from 'react';
+import { useMemo, type RefObject } from 'react';
+import { computeExitClearance } from '../tier2Logic';
 import { getBounds } from './levels';
 import type { BlockItem, UnblockDrag } from './types';
 
@@ -12,8 +13,12 @@ interface UnblockBoardProps {
   onDragStart: (drag: UnblockDrag) => void;
 }
 
-/** Bàn gỗ 6x6 với các khối trượt và cửa thoát bên phải. */
+/** Bàn gỗ 6x6 với các khối trượt, rãnh định hướng thoát hiểm và hiệu ứng lướt qua cửa khi qua màn. */
 export function UnblockBoard({ boardRef, blocks, drag, disabled, levelSolved, onDragStart }: UnblockBoardProps) {
+  const exitLane = useMemo(() => computeExitClearance(blocks), [blocks]);
+  const draggedBlock = drag ? blocks[drag.idx] : null;
+  const snappedDragPos = drag ? Math.round(drag.curPos) : null;
+
   return (
     <div className="relative w-full max-w-[400px] pr-5">
       <div
@@ -35,18 +40,25 @@ export function UnblockBoard({ boardRef, blocks, drag, disabled, levelSolved, on
         >
           {/* Exit Gate Cutout on row 2 (top: 33.33% .. 50%) */}
           <div
-            className="absolute -right-[22px] w-[26px] rounded-r-xl flex items-center justify-center z-20"
+            className={`absolute -right-[22px] w-[26px] rounded-r-xl flex items-center justify-center z-20 transition-shadow duration-300 ${
+              exitLane.clear || levelSolved ? 'shadow-[0_0_20px_rgba(52,211,153,0.65)]' : ''
+            }`}
             style={{
               top: '33.333%',
               height: '16.666%',
-              background: 'linear-gradient(90deg, #1c0e07 0%, #3b2010 45%, #10b98133 100%)',
+              background:
+                exitLane.clear || levelSolved
+                  ? 'linear-gradient(90deg, #1c0e07 0%, #065f46 45%, #10b98166 100%)'
+                  : 'linear-gradient(90deg, #1c0e07 0%, #3b2010 45%, #10b98133 100%)',
               boxShadow: 'inset 0 3px 5px rgba(0,0,0,0.7), 0 0 12px rgba(52,211,153,0.25)',
               borderTop: '2px solid #784220',
               borderBottom: '2px solid #784220',
-              borderRight: '2px dashed rgba(52,211,153,0.7)',
+              borderRight: '2px dashed rgba(52,211,153,0.75)',
             }}
           >
-            <ArrowRight className="w-4 h-4 text-emerald-300 animate-pulse" />
+            <ArrowRight
+              className={`w-4 h-4 text-emerald-300 ${exitLane.clear || levelSolved ? 'animate-bounce' : 'animate-pulse'}`}
+            />
           </div>
 
           {/* Subtle 6x6 Recessed Plank Tiles */}
@@ -63,18 +75,56 @@ export function UnblockBoard({ boardRef, blocks, drag, disabled, levelSolved, on
             ))}
           </div>
 
+          {/* Illuminated runway when target block path to exit is unobstructed */}
+          {exitLane.clear && !levelSolved && exitLane.startCol < 6 && (
+            <div
+              className="absolute inset-1.5 pointer-events-none z-0"
+              aria-hidden="true"
+            >
+              <div
+                style={{
+                  top: `${(2 / 6) * 100}%`,
+                  left: `${(exitLane.startCol / 6) * 100}%`,
+                  width: `${((6 - exitLane.startCol) / 6) * 100}%`,
+                  height: `${(1 / 6) * 100}%`,
+                }}
+                className="absolute p-1"
+              >
+                <div className="w-full h-full rounded-lg border border-dashed border-emerald-400/45 bg-emerald-400/10 animate-pulse" />
+              </div>
+            </div>
+          )}
+
+          {/* Snap ghost outline while dragging */}
+          {draggedBlock && snappedDragPos !== null && (
+            <div className="absolute inset-1.5 pointer-events-none z-0" aria-hidden="true">
+              <div
+                style={{
+                  top: `${((draggedBlock.dir === 'v' ? snappedDragPos : draggedBlock.r) / 6) * 100}%`,
+                  left: `${((draggedBlock.dir === 'h' ? snappedDragPos : draggedBlock.c) / 6) * 100}%`,
+                  width: `${((draggedBlock.dir === 'h' ? draggedBlock.len : 1) / 6) * 100}%`,
+                  height: `${((draggedBlock.dir === 'v' ? draggedBlock.len : 1) / 6) * 100}%`,
+                }}
+                className="absolute p-[3px]"
+              >
+                <div className="w-full h-full rounded-[10px] border border-cyan-300/45 bg-cyan-400/10" />
+              </div>
+            </div>
+          )}
+
           {/* Sliding 3D Wood Blocks */}
           <div className="absolute inset-1.5">
             {blocks.map((b, idx) => {
               const isDragging = drag?.idx === idx;
               const r = isDragging && b.dir === 'v' ? drag.curPos : b.r;
-              const c = isDragging && b.dir === 'h' ? drag.curPos : b.c;
+              const cBase = isDragging && b.dir === 'h' ? drag.curPos : b.c;
+              // Khi đã giải xong màn, khối đỏ trượt mượt ra khỏi cửa thoát bên phải
+              const c = b.isTarget && levelSolved ? 6.2 : cBase;
               const topPct = (r / 6) * 100;
               const leftPct = (c / 6) * 100;
               const widthPct = ((b.dir === 'h' ? b.len : 1) / 6) * 100;
               const heightPct = ((b.dir === 'v' ? b.len : 1) / 6) * 100;
 
-              // Wood grain SVG pattern inline
               const grainSvg = b.isTarget
                 ? encodeURIComponent(
                     `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><path d="M0 10 Q20 6 40 10 T80 10 M0 24 Q25 28 50 23 T80 25 M0 35 Q20 32 45 36 T80 34" fill="none" stroke="rgba(90,10,10,0.22)" stroke-width="1.5"/></svg>`,
@@ -112,7 +162,12 @@ export function UnblockBoard({ boardRef, blocks, drag, disabled, levelSolved, on
                     left: `${leftPct}%`,
                     width: `${widthPct}%`,
                     height: `${heightPct}%`,
-                    transition: isDragging ? 'none' : 'top 110ms ease-out, left 110ms ease-out',
+                    opacity: b.isTarget && levelSolved ? 0 : 1,
+                    transition: isDragging
+                      ? 'none'
+                      : b.isTarget && levelSolved
+                        ? 'left 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-in'
+                        : 'top 110ms ease-out, left 110ms ease-out',
                   }}
                   className={`absolute p-[3px] touch-none cursor-grab active:cursor-grabbing ${
                     isDragging ? 'z-30' : 'z-10'
@@ -133,7 +188,6 @@ export function UnblockBoard({ boardRef, blocks, drag, disabled, levelSolved, on
                         : '0 4px 8px rgba(0,0,0,0.6), inset 0 2px 1px rgba(255,245,225,0.5), inset 0 -3px 3px rgba(45,18,4,0.65), inset 0 0 0 1px rgba(60,25,6,0.65)',
                     }}
                   >
-                    {/* Nổi bật đường ranh khắc gỗ nhẹ ở hai đầu thanh gỗ */}
                     <div
                       className="absolute inset-[3px] rounded-[7px] pointer-events-none"
                       style={{

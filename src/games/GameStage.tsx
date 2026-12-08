@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { CheckCircle2, ShieldCheck, AlertCircle } from 'lucide-react';
 import type { MeRealtime, MeView, PublicRound, RoundLeaderboard } from '../types/game';
 import { socketClient } from '../lib/socket';
@@ -21,7 +22,6 @@ interface Props {
 const assetDataUrlCache = new Map<string, Promise<string | false>>();
 let screenshotModule: Promise<typeof import('modern-screenshot')> | null = null;
 const loadScreenshot = () => (screenshotModule ??= import('modern-screenshot'));
-
 const MAX_FRAME_BYTES = 60 * 1024;
 
 function canvasToFrame(
@@ -282,7 +282,6 @@ export function GameStage({
     const id = setInterval(() => {
       void captureAndSend();
     }, intervalMs);
-
     return () => {
       cancelled = true;
       clearInterval(id);
@@ -378,14 +377,16 @@ export function GameStage({
     }
 
     return (
-      <GameComponent
-        key={roundKey}
-        config={cfg}
-        startAt={round.startAt}
-        disabled={disabled}
-        onScoreChange={sendProgress}
-        onFinish={handleFinish}
-      />
+      <MotionConfig reducedMotion="user">
+        <GameComponent
+          key={roundKey}
+          config={cfg}
+          startAt={round.startAt}
+          disabled={disabled}
+          onScoreChange={sendProgress}
+          onFinish={handleFinish}
+        />
+      </MotionConfig>
     );
   };
 

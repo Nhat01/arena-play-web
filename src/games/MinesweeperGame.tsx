@@ -16,18 +16,22 @@ export function MinesweeperGame(props: MinesweeperGameProps) {
   });
 
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
-      {/* Thanh trạng thái trên cùng */}
+    <div
+      data-testid="minesweeper-game"
+      className="flex flex-col items-center gap-3 p-2.5 sm:p-5 select-none"
+    >
+      {/* Thanh trạng thái gọn gàng không lạm dụng pill */}
       <div className="w-full max-w-[540px] flex items-center justify-between gap-2 text-xs">
-        <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 font-semibold">
+        <div className="text-slate-300 font-semibold">
           Đã mở:{' '}
-          <strong className="font-mono text-emerald-300">
+          <strong className="font-mono tabular-nums text-emerald-300">
             {game.safeOpened}/{props.config.safeCells}
           </strong>
-        </span>
-        <span className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 font-mono text-rose-300 flex items-center gap-1">
-          <Bomb className="w-3.5 h-3.5" /> Còn {Math.max(0, mines - game.flagCount)} mìn
-        </span>
+        </div>
+        <div className="font-mono tabular-nums text-rose-300 font-bold flex items-center gap-1.5">
+          <Bomb className="w-3.5 h-3.5" />
+          <span>Còn {Math.max(0, mines - game.flagCount)} mìn</span>
+        </div>
       </div>
 
       <MinesweeperBoard
@@ -39,6 +43,9 @@ export function MinesweeperGame(props: MinesweeperGameProps) {
         flagged={game.flagged}
         exploded={game.exploded}
         starter={game.starter}
+        waveDepths={game.waveDepths}
+        revealSeq={game.revealSeq}
+        chordPreview={game.chordPreview}
         safeOpened={game.safeOpened}
         won={game.won}
         disabled={disabled}

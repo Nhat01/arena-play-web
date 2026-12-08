@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react';
+import type { DetachFlash } from '../NutsBoltsGame';
 import { isPointCoveredByBar } from './geometry';
 import { PLANK_THEMES } from './themes';
 import type { BarSpec, Blueprint, FallingBar, HoleSpec } from './types';
@@ -7,6 +8,7 @@ interface NutsBoltsBoardProps {
   bp: Blueprint;
   boltedHoles: Set<string>;
   blockedHoleSet: Set<string>;
+  openTargetHoles: Set<string>;
   selectedHoleId: string | null;
   shakeHoleId: string | null;
   blockedWarn: string | null;
@@ -14,17 +16,19 @@ interface NutsBoltsBoardProps {
   attachedBars: BarSpec[];
   holeMap: Map<string, HoleSpec>;
   fallingBars: FallingBar[];
+  detachFlashes: DetachFlash[];
   levelCleared: boolean;
   wonAll: boolean;
   levelIdx: number;
   onHoleTap: (hole: HoleSpec) => void;
 }
 
-/** Sân chơi pegboard: khung gỗ, các thanh gỗ xếp theo z-depth, ốc và hiệu ứng cảnh báo. */
+/** Sân chơi pegboard: khung gỗ, các thanh gỗ xếp theo z-depth, ốc vặn nổi và tia sáng tháo thanh. */
 export function NutsBoltsBoard({
   bp,
   boltedHoles,
   blockedHoleSet,
+  openTargetHoles,
   selectedHoleId,
   shakeHoleId,
   blockedWarn,
@@ -32,6 +36,7 @@ export function NutsBoltsBoard({
   attachedBars,
   holeMap,
   fallingBars,
+  detachFlashes,
   levelCleared,
   wonAll,
   levelIdx,
@@ -81,30 +86,34 @@ export function NutsBoltsBoard({
         <rect x="60" y="16" width="280" height="48" rx="14" fill="#1f140d" stroke="#573d2c" strokeWidth="2" />
 
         {/* 1. Các lỗ trên bảng bên dưới */}
-        {bp.holes.map((h) => (
-          <g
-            key={`sock-${h.id}`}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onHoleTap(h);
-            }}
-            className="cursor-pointer"
-          >
-            <circle cx={h.x} cy={h.y} r="14" fill="#180f0a" stroke="#644530" strokeWidth="2.5" />
-            <circle cx={h.x} cy={h.y} r="8.5" fill="#0f0906" />
-            {selectedHoleId && !boltedHoles.has(h.id) && !blockedHoleSet.has(h.id) && (
-              <circle
-                cx={h.x}
-                cy={h.y}
-                r="16"
-                fill="rgba(34,211,238,0.18)"
-                stroke="#22d3ee"
-                strokeWidth="2.5"
-                strokeDasharray="4 3"
-              />
-            )}
-          </g>
-        ))}
+        {bp.holes.map((h) => {
+          const isOpenTarget = openTargetHoles.has(h.id);
+          return (
+            <g
+              key={`sock-${h.id}`}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onHoleTap(h);
+              }}
+              className="cursor-pointer"
+            >
+              <circle cx={h.x} cy={h.y} r="14" fill="#180f0a" stroke="#644530" strokeWidth="2.5" />
+              <circle cx={h.x} cy={h.y} r="8.5" fill="#0f0906" />
+              {isOpenTarget && (
+                <circle
+                  cx={h.x}
+                  cy={h.y}
+                  r="16.5"
+                  fill="rgba(34,211,238,0.18)"
+                  stroke="#22d3ee"
+                  strokeWidth="2.5"
+                  strokeDasharray="4 3"
+                  className="animate-hole-beacon"
+                />
+              )}
+            </g>
+          );
+        })}
 
         {/* 2. Các thanh gỗ gắn trên bảng, sắp xếp nghiêm ngặt theo z-depth */}
         {sortedAttached.map((bar) => {
@@ -143,8 +152,7 @@ export function NutsBoltsBoard({
                   (up) => up.z > bar.z && !up.holeIds.includes(hid) && isPointCoveredByBar(h.x, h.y, up),
                 );
                 if (coveredAbove) return null;
-                const emptyAndOpen =
-                  !boltedHoles.has(hid) && selectedHoleId !== null && !blockedHoleSet.has(hid);
+                const emptyAndOpen = openTargetHoles.has(hid);
 
                 return (
                   <g
@@ -161,11 +169,12 @@ export function NutsBoltsBoard({
                       <circle
                         cx={h.x}
                         cy={h.y}
-                        r="15"
+                        r="15.5"
                         fill="rgba(34,211,238,0.22)"
                         stroke="#22d3ee"
                         strokeWidth="2.5"
                         strokeDasharray="4 3"
+                        className="animate-hole-beacon"
                       />
                     )}
                   </g>
@@ -202,8 +211,8 @@ export function NutsBoltsBoard({
           return (
             <g
               key={`bolt-${h.id}`}
-              transform={`translate(${isShaking ? 4 : 0}, ${isSel ? -8 : 0}) scale(${isSel ? 1.15 : 1})`}
-              style={{ transformOrigin: `${h.x}px ${h.y}px`, transition: 'transform 160ms ease' }}
+              transform={`translate(${isShaking ? 4 : 0}, ${isSel ? -9 : 0}) scale(${isSel ? 1.15 : 1})`}
+              style={{ transformOrigin: `${h.x}px ${h.y}px`, transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)' }}
               onPointerDown={(e) => {
                 e.preventDefault();
                 onHoleTap(h);
@@ -214,7 +223,11 @@ export function NutsBoltsBoard({
               {isSel && (
                 <circle cx={h.x} cy={h.y} r="18" fill="none" stroke="#38bdf8" strokeWidth="3" opacity="0.9" />
               )}
-              <g opacity={isBlocked ? 0.38 : 1}>
+              <g
+                opacity={isBlocked ? 0.38 : 1}
+                transform={isSel ? `rotate(38 ${h.x} ${h.y})` : undefined}
+                style={{ transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+              >
                 <circle
                   cx={h.x}
                   cy={h.y}
@@ -253,6 +266,20 @@ export function NutsBoltsBoard({
           );
         })}
 
+        {/* Tia sáng khi thanh gỗ rơi tự do */}
+        {detachFlashes.map((fl) => (
+          <circle
+            key={fl.id}
+            cx={fl.x}
+            cy={fl.y}
+            r="24"
+            fill="none"
+            stroke={fl.color}
+            strokeWidth="3.5"
+            className="animate-node-ring"
+          />
+        ))}
+
         {/* 4. Thanh đã tháo rời đang rơi xuống */}
         {fallingBars.map((fb) => (
           <g
@@ -275,8 +302,8 @@ export function NutsBoltsBoard({
       </svg>
 
       {levelCleared && !wonAll && (
-        <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center pointer-events-none animate-pop">
-          <div className="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm shadow-2xl flex items-center gap-1.5">
+        <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center pointer-events-none animate-pop">
+          <div className="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm shadow-2xl flex items-center gap-1.5 tabular-nums">
             <CheckCircle2 className="w-4 h-4" /> Tháo sạch màn {levelIdx + 1}!
           </div>
         </div>

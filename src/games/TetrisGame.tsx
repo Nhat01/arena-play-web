@@ -14,7 +14,7 @@ export function TetrisGame({ config, disabled, onScoreChange, onFinish }: Tetris
   });
 
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
+    <div data-testid="tetris-game" className="flex flex-col items-center gap-3 p-2 sm:p-5 select-none">
       <TargetProgress hud={hud} targetLines={targetLines} />
 
       <MobileHud hud={hud} targetLines={targetLines} onHold={() => act('hold')} />

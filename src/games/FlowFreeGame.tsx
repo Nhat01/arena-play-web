@@ -22,6 +22,7 @@ import type {
   FlowVariant,
   Point2D,
 } from './flowfree/types';
+import { computeActiveFlowTip, detectNewlyCompletedColors } from './tier3Logic';
 
 export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: FlowFreeGameProps) {
   const totalLevels = Math.max(1, Math.min(8, Math.floor(Number(config.levels) || 3)));
@@ -56,15 +57,19 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
 
   const [paths, setPaths] = useState<Record<number, Cell[]>>({});
   const [drawingColor, setDrawingColor] = useState<number | null>(null);
+  const [justCompletedColor, setJustCompletedColor] = useState<number | null>(null);
   const boardRef = useRef<SVGSVGElement>(null);
   const finishedRef = useRef(false);
+  const prevCompletedRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     setLevelIdx(0);
     setPaths({});
     setDrawingColor(null);
+    setJustCompletedColor(null);
     setCubeYaw(0);
     finishedRef.current = false;
+    prevCompletedRef.current = new Set();
   }, [puzzles]);
 
   const getCellCenter = useCallback(
@@ -97,16 +102,35 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
     [level, paths],
   );
 
+  useEffect(() => {
+    const newly = detectNewlyCompletedColors(prevCompletedRef.current, completedColors);
+    prevCompletedRef.current = new Set(completedColors);
+    if (newly.length === 0) return;
+    const latestColor = newly[newly.length - 1];
+    setJustCompletedColor(latestColor);
+    const id = window.setTimeout(() => {
+      setJustCompletedColor((cur) => (cur === latestColor ? null : cur));
+    }, 520);
+    return () => window.clearTimeout(id);
+  }, [completedColors]);
+
   const cellTint = useMemo(() => computeCellTint(paths, level.bridgeSet), [paths, level.bridgeSet]);
 
   const levelDone = connectedPairs === level.pairs.length;
   const clearedCount = levelIdx + (levelDone ? 1 : 0);
   const wonAll = levelDone && clearedCount >= totalLevels;
 
+  const activeTipInfo = useMemo(
+    () => computeActiveFlowTip(paths, level.pairs, drawingColor),
+    [paths, level.pairs, drawingColor],
+  );
+
   const clearBoard = useCallback(() => {
     if (disabled || levelDone) return;
     setPaths({});
     setDrawingColor(null);
+    setJustCompletedColor(null);
+    prevCompletedRef.current = new Set();
   }, [disabled, levelDone]);
 
   useGameHotkeys({
@@ -134,6 +158,8 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
       setLevelIdx((i) => i + 1);
       setPaths({});
       setDrawingColor(null);
+      setJustCompletedColor(null);
+      prevCompletedRef.current = new Set();
     }, 450);
     return () => window.clearTimeout(id);
   }, [levelDone, levelIdx, totalLevels]);
@@ -206,7 +232,7 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
   );
 
   return (
-    <div className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
+    <div data-testid="flowfree-game" className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
       <FlowToolbar
         levelIdx={levelIdx}
         totalLevels={totalLevels}
@@ -229,6 +255,9 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
             paths={paths}
             cellTint={cellTint}
             completedColors={completedColors}
+            drawingColor={drawingColor}
+            justCompletedColor={justCompletedColor}
+            targetHighlightKey={activeTipInfo?.targetCell ? cellKey(activeTipInfo.targetCell) : null}
             isCube={isCube}
             ballRad={ballRad}
             bridgeOverSegments={bridgeOverSegments}
@@ -239,8 +268,8 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
         </div>
 
         {levelDone && !wonAll && (
-          <div className="absolute inset-0 rounded-3xl bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center pointer-events-none">
-            <div className="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm shadow-2xl flex items-center gap-1.5">
+          <div className="absolute inset-0 rounded-3xl bg-slate-950/70 flex items-center justify-center pointer-events-none animate-pop">
+            <div className="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm shadow-2xl flex items-center gap-1.5 tabular-nums">
               <Sparkles className="w-4 h-4" /> Qua màn {levelIdx + 1}!
             </div>
           </div>
@@ -256,7 +285,7 @@ export function FlowFreeGame({ config, disabled, onScoreChange, onFinish }: Flow
       </p>
 
       {wonAll && (
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-sm font-bold">
+        <div className="inline-flex items-center gap-2 text-emerald-300 text-sm font-bold animate-pop">
           <Sparkles className="w-4 h-4" /> Đã nối hoàn hảo toàn bộ các màn!
         </div>
       )}

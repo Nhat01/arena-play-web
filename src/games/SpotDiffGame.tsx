@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Sparkles, XCircle } from 'lucide-react';
 import { SpotHud } from './spotdiff/SpotHud';
 import { SpotPanel } from './spotdiff/SpotPanel';
@@ -20,6 +21,37 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
     handleSvgTap,
   } = useSpotDiff(props);
 
+  const [zoomed, setZoomed] = useState(false);
+  const panelARef = useRef<HTMLDivElement | null>(null);
+  const panelBRef = useRef<HTMLDivElement | null>(null);
+  const syncingRef = useRef(false);
+
+  useEffect(() => {
+    setZoomed(false);
+    if (panelARef.current) panelARef.current.scrollTo({ left: 0, top: 0 });
+    if (panelBRef.current) panelBRef.current.scrollTo({ left: 0, top: 0 });
+  }, [levelIdx]);
+
+  const syncFromA = useCallback(() => {
+    if (syncingRef.current || !panelARef.current || !panelBRef.current) return;
+    syncingRef.current = true;
+    panelBRef.current.scrollLeft = panelARef.current.scrollLeft;
+    panelBRef.current.scrollTop = panelARef.current.scrollTop;
+    requestAnimationFrame(() => {
+      syncingRef.current = false;
+    });
+  }, []);
+
+  const syncFromB = useCallback(() => {
+    if (syncingRef.current || !panelARef.current || !panelBRef.current) return;
+    syncingRef.current = true;
+    panelARef.current.scrollLeft = panelBRef.current.scrollLeft;
+    panelARef.current.scrollTop = panelBRef.current.scrollTop;
+    requestAnimationFrame(() => {
+      syncingRef.current = false;
+    });
+  }, []);
+
   if (loadError) {
     return (
       <div className="p-8 text-center text-rose-300 flex flex-col items-center gap-2 text-sm">
@@ -40,7 +72,7 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
   const folderName = current.image_a.split('/')[0]?.toUpperCase() || `MÀN ${levelIdx + 1}`;
 
   return (
-    <div className="flex flex-col items-center gap-2.5 sm:gap-3 p-2 sm:p-4 select-none">
+    <div data-testid="spotdiff-game" className="flex flex-col items-center gap-2.5 sm:gap-3 p-2 sm:p-4 select-none">
       <SpotHud
         folderName={folderName}
         levelIdx={levelIdx}
@@ -49,6 +81,8 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
         targetInLevel={targetInLevel}
         mistakes={mistakes}
         maxMistakes={maxMistakes}
+        zoomed={zoomed}
+        onToggleZoom={() => setZoomed((z) => !z)}
       />
 
       {/* Dual Real 3D Scenes */}
@@ -58,6 +92,9 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
           modified={false}
           foundIndices={foundIndices}
           wrongPing={wrongPing}
+          zoomed={zoomed}
+          scrollRef={panelARef}
+          onSyncScroll={syncFromA}
           onTap={handleSvgTap}
         />
         <SpotPanel
@@ -65,6 +102,9 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
           modified
           foundIndices={foundIndices}
           wrongPing={wrongPing}
+          zoomed={zoomed}
+          scrollRef={panelBRef}
+          onSyncScroll={syncFromB}
           onTap={handleSvgTap}
         />
 

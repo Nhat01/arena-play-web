@@ -10,7 +10,7 @@ import {
   findConnectPath,
   shuffleRemaining,
 } from './pikachu/connect';
-import type { Beam, PikachuGameProps, Point } from './pikachu/types';
+import { GRAVITY_LABELS, type Beam, type PikachuGameProps, type Point, type PoppingTile } from './pikachu/types';
 
 export { GRAVITY_LABELS } from './pikachu/types';
 export type { GravityMode } from './pikachu/types';
@@ -38,16 +38,22 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
 
   const [grid, setGrid] = useState<number[][]>(initialGrid);
   const [selected, setSelected] = useState<Point | null>(null);
+  const [mismatchPt, setMismatchPt] = useState<Point | null>(null);
   const [matchedPairs, setMatchedPairs] = useState(0);
-  // Không khóa thao tác khi tia nối hiển thị: lưu danh sách các tia đang fade
+  // Không khóa thao tác khi tia nối hiển thị: lưu danh sách các tia & ô đang tan biến
   const [beams, setBeams] = useState<Beam[]>([]);
+  const [poppingTiles, setPoppingTiles] = useState<PoppingTile[]>([]);
+  const [shuffleNotice, setShuffleNotice] = useState(false);
   const beamIdRef = useRef(1);
 
   useEffect(() => {
     setGrid(initialGrid);
     setSelected(null);
+    setMismatchPt(null);
     setMatchedPairs(0);
     setBeams([]);
+    setPoppingTiles([]);
+    setShuffleNotice(false);
   }, [initialGrid]);
 
   useEffect(() => {
@@ -75,19 +81,38 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
 
     const path = findConnectPath(grid, selected, { r, c });
     if (!path) {
+      if (grid[selected.r][selected.c] === grid[r][c]) {
+        setMismatchPt({ r, c });
+        window.setTimeout(() => {
+          setMismatchPt((cur) => (cur?.r === r && cur?.c === c ? null : cur));
+        }, 300);
+      }
       setSelected({ r, c });
       return;
     }
 
     const a = selected;
     const b = { r, c };
+    const matchedKind = grid[a.r][a.c];
     setSelected(null);
 
     const id = beamIdRef.current++;
+    const popIdA = beamIdRef.current++;
+    const popIdB = beamIdRef.current++;
+
     setBeams((prev) => [...prev.slice(-4), { id, path }]);
-    setTimeout(() => {
+    setPoppingTiles((prev) => [
+      ...prev.slice(-8),
+      { id: popIdA, r: a.r, c: a.c, kind: matchedKind },
+      { id: popIdB, r: b.r, c: b.c, kind: matchedKind },
+    ]);
+
+    window.setTimeout(() => {
       setBeams((prev) => prev.filter((item) => item.id !== id));
-    }, 170);
+    }, 210);
+    window.setTimeout(() => {
+      setPoppingTiles((prev) => prev.filter((item) => item.id !== popIdA && item.id !== popIdB));
+    }, 210);
 
     // Cập nhật bảng ngay lập tức (0ms độ trễ), áp dụng trọng lực và tự động đảo nếu hết nước đi
     let nextGrid = grid.map((row) => row.slice());
@@ -100,22 +125,40 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
     if (remainingPairs > 0 && !findAnyPair(nextGrid)) {
       nextGrid = shuffleRemaining(nextGrid, seed + matchedPairs * 77 + 13);
       toast.info('Hết cặp nối — tự động đảo bảng!');
+      setShuffleNotice(true);
+      window.setTimeout(() => setShuffleNotice(false), 1100);
     }
     setGrid(nextGrid);
     setMatchedPairs((m) => m + 1);
   }
 
+  const pct = totalPairs > 0 ? Math.round((matchedPairs / totalPairs) * 100) : 0;
+
   return (
-    <div className="flex flex-col items-center gap-3 p-2 sm:p-4 select-none">
-      {/* Toolbar gọn: chỉ hiển thị tiến độ */}
-      <div className="w-full max-w-[780px] flex items-center justify-between gap-2 text-xs">
-        <span className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 font-semibold">
-          Đã nối:{' '}
-          <strong className="font-mono text-emerald-300">
-            {matchedPairs}/{totalPairs}
-          </strong>{' '}
-          cặp ({Math.round((matchedPairs / totalPairs) * 100)}%)
-        </span>
+    <div data-testid="pikachu-game" className="flex flex-col items-center gap-3 p-2 sm:p-4 select-none">
+      {/* Toolbar gọn: chỉ hiển thị tiến độ và trọng lực */}
+      <div className="w-full max-w-[760px] space-y-1.5 px-0.5 tabular-nums">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="text-slate-300 font-semibold">
+              Đã nối:{' '}
+              <strong className="font-mono text-sm text-emerald-300">
+                {matchedPairs}/{totalPairs}
+              </strong>{' '}
+              cặp
+            </span>
+            {gravity !== 'none' && (
+              <span className="text-slate-400 hidden sm:inline">· {GRAVITY_LABELS[gravity]}</span>
+            )}
+          </div>
+          <span className="font-mono font-bold text-cyan-300">{pct}%</span>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+          <div
+            className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200 rounded-full"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
       </div>
 
       <PikachuBoard
@@ -123,7 +166,10 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
         rows={rows}
         cols={cols}
         selected={selected}
+        mismatchPt={mismatchPt}
         beams={beams}
+        poppingTiles={poppingTiles}
+        shuffleNotice={shuffleNotice}
         disabled={disabled}
         onCellPress={handleCellPress}
       />

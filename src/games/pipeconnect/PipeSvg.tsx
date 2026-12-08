@@ -3,12 +3,13 @@ import { E, N, S, W } from './pipe';
 interface PipeSvgProps {
   baseMask: number;
   isWet: boolean;
+  connected?: boolean;
   isSource?: boolean;
   isSink?: boolean;
 }
 
-/** Ống nước SVG với hiệu ứng dòng chảy khi đã dẫn nước. */
-export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
+/** Ống nước SVG với hiệu ứng dòng chảy áp suất khi đã dẫn nước. */
+export function PipeSvg({ baseMask, isWet, connected = false, isSource, isSink }: PipeSvgProps) {
   if (baseMask === 0) {
     return (
       <svg viewBox="0 0 100 100" className="w-full h-full">
@@ -25,6 +26,9 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
   if (baseMask & S) arms.push([50, 100]);
   if (baseMask & W) arms.push([0, 50]);
 
+  const outerColor = connected && isWet ? '#0d9488' : isWet ? '#0891b2' : '#475569';
+  const innerColor = connected && isWet ? '#2dd4bf' : isWet ? '#22d3ee' : '#1e293b';
+
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full">
       {/* Outer metallic pipe casing */}
@@ -35,12 +39,12 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
           y1="50"
           x2={x}
           y2={y}
-          stroke={isWet ? '#0891b2' : '#475569'}
+          stroke={outerColor}
           strokeWidth="36"
           strokeLinecap="butt"
         />
       ))}
-      <circle cx="50" cy="50" r="18" fill={isWet ? '#0891b2' : '#475569'} />
+      <circle cx="50" cy="50" r="18" fill={outerColor} />
 
       {/* Inner pipe channel */}
       {arms.map(([x, y], idx) => (
@@ -50,12 +54,12 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
           y1="50"
           x2={x}
           y2={y}
-          stroke={isWet ? '#22d3ee' : '#1e293b'}
+          stroke={innerColor}
           strokeWidth="20"
           strokeLinecap="butt"
         />
       ))}
-      <circle cx="50" cy="50" r="10" fill={isWet ? '#22d3ee' : '#1e293b'} />
+      <circle cx="50" cy="50" r="10" fill={innerColor} />
 
       {/* Flowing water current highlight */}
       {isWet &&
@@ -67,7 +71,7 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
             x2={x}
             y2={y}
             stroke="#ecfeff"
-            strokeWidth="7"
+            strokeWidth={connected ? '8' : '6.5'}
             strokeDasharray="10 12"
             strokeLinecap="round"
             className="animate-pipe-flow"
@@ -77,6 +81,7 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
       {/* Metallic end flanges */}
       {arms.map(([x, y], idx) => {
         const horiz = x !== 50;
+        const flangeFill = isWet ? (connected ? '#5eead4' : '#38bdf8') : isSource || isSink ? '#94a3b8' : '#64748b';
         return horiz ? (
           <rect
             key={`fl-${idx}`}
@@ -85,7 +90,7 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
             width="10"
             height="48"
             rx="3"
-            fill={isWet ? '#38bdf8' : isSource || isSink ? '#94a3b8' : '#64748b'}
+            fill={flangeFill}
           />
         ) : (
           <rect
@@ -95,7 +100,7 @@ export function PipeSvg({ baseMask, isWet, isSource, isSink }: PipeSvgProps) {
             width="48"
             height="10"
             rx="3"
-            fill={isWet ? '#38bdf8' : isSource || isSink ? '#94a3b8' : '#64748b'}
+            fill={flangeFill}
           />
         );
       })}

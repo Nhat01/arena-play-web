@@ -1,19 +1,24 @@
+import { useId } from 'react';
+
 /** 7 viên ngọc cắt mặt 3D phong cách Bejeweled Blitz. */
 export function GemIcon({ kind, glowing = false }: { kind: number; glowing?: boolean }) {
+  const uid = useId().replace(/:/g, '');
   const k = ((kind - 1) % 7) + 1;
+  const shineId = `gem-shine-${uid}-${k}`;
+
   return (
     <svg
       viewBox="0 0 64 64"
-      className={`w-[88%] h-[88%] select-none pointer-events-none ${
+      className={`w-[88%] h-[88%] select-none pointer-events-none transition-transform duration-150 ${
         glowing
-          ? 'scale-110 brightness-150 drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]'
+          ? 'scale-110 brightness-150 drop-shadow-[0_0_12px_rgba(255,255,255,0.95)]'
           : 'drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]'
-      } transition-transform duration-150`}
+      }`}
     >
       <defs>
-        <radialGradient id={`g-shine-${k}`} cx="35%" cy="30%" r="65%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
-          <stop offset="45%" stopColor="#ffffff" stopOpacity="0.12" />
+        <radialGradient id={shineId} cx="35%" cy="30%" r="65%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
+          <stop offset="45%" stopColor="#ffffff" stopOpacity="0.16" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0.35" />
         </radialGradient>
       </defs>
@@ -73,7 +78,7 @@ export function GemIcon({ kind, glowing = false }: { kind: number; glowing?: boo
           <ellipse cx="30" cy="26" rx="6" ry="9" fill="#ffedd5" opacity="0.7" />
         </g>
       )}
-      <circle cx="24" cy="20" r="5" fill="url(#g-shine-1)" opacity="0.85" />
+      <circle cx="24" cy="20" r="5" fill={`url(#${shineId})`} opacity="0.85" />
       <path d="M18 14 L20 18 L24 20 L20 22 L18 26 L16 22 L12 20 L16 18 Z" fill="#fff" opacity="0.9" />
     </svg>
   );

@@ -10,12 +10,14 @@ interface ConnectDotsBoardProps {
   paths: Record<number, Cell[]>;
   drawingColor: number | null;
   completedColors: Set<number>;
+  justCompletedColor: number | null;
+  targetHighlightCell: Cell | null;
   levelDone: boolean;
   wonAll: boolean;
   onPointerDown: (clientX: number, clientY: number) => void;
 }
 
-/** Bàn nối điểm với ống neon và các quả cầu pha lê 3D. */
+/** Bàn nối điểm với ống neon, điểm đích phát sáng và vòng sóng hoàn thành cặp. */
 export function ConnectDotsBoard({
   boardRef,
   level,
@@ -23,6 +25,8 @@ export function ConnectDotsBoard({
   paths,
   drawingColor,
   completedColors,
+  justCompletedColor,
+  targetHighlightCell,
   levelDone,
   wonAll,
   onPointerDown,
@@ -60,7 +64,7 @@ export function ConnectDotsBoard({
           return (
             <div
               key={idx}
-              className="rounded-lg sm:rounded-xl border transition-all duration-150"
+              className="rounded-lg sm:rounded-xl border transition-colors duration-150"
               style={{
                 borderColor: cellComplete
                   ? `${cellTint}66`
@@ -137,13 +141,22 @@ export function ConnectDotsBoard({
                 opacity={isComplete ? 0.85 : 0.55}
               />
               {isActive && (
-                <circle
-                  cx={tip[1] * 100 + 50}
-                  cy={tip[0] * 100 + 50}
-                  r="24"
-                  fill={col.light}
-                  opacity="0.35"
-                />
+                <g>
+                  <circle
+                    cx={tip[1] * 100 + 50}
+                    cy={tip[0] * 100 + 50}
+                    r="26"
+                    fill={col.light}
+                    opacity="0.32"
+                  />
+                  <circle
+                    cx={tip[1] * 100 + 50}
+                    cy={tip[0] * 100 + 50}
+                    r="13"
+                    fill="#ffffff"
+                    opacity="0.72"
+                  />
+                </g>
               )}
             </g>
           );
@@ -154,26 +167,42 @@ export function ConnectDotsBoard({
           const colIdx = (pair.color - 1) % DOT_COLORS.length;
           const col = DOT_COLORS[colIdx];
           const isComplete = completedColors.has(pair.color);
+          const isJustCompleted = justCompletedColor === pair.color;
           const isDrawing = drawingColor === pair.color;
           return [pair.a, pair.b].map(([r, c], ei) => {
             const cx = c * 100 + 50;
             const cy = r * 100 + 50;
             const orbR = isDrawing ? 33 : 30;
+            const isTargetPartner =
+              targetHighlightCell !== null &&
+              targetHighlightCell[0] === r &&
+              targetHighlightCell[1] === c;
             return (
               <g key={`dot-${pair.color}-${ei}`}>
-                {/* Outer halo & titanium socket */}
-                <circle cx={cx} cy={cy} r={orbR + 9} fill={col.glow} opacity={isComplete ? 0.85 : 0.45} />
-                <circle cx={cx} cy={cy} r={orbR + 4} fill="#090f1e" stroke="#475569" strokeWidth="2.5" />
-                {(isComplete || isDrawing) && (
+                {isJustCompleted && (
                   <circle
                     cx={cx}
                     cy={cy}
-                    r={orbR + 11}
+                    r={orbR + 8}
                     fill="none"
                     stroke={col.light}
-                    strokeWidth="3"
+                    strokeWidth="4"
+                    className="animate-node-ring"
+                  />
+                )}
+                {/* Outer halo & titanium socket */}
+                <circle cx={cx} cy={cy} r={orbR + 9} fill={col.glow} opacity={isComplete ? 0.85 : 0.45} />
+                <circle cx={cx} cy={cy} r={orbR + 4} fill="#090f1e" stroke="#475569" strokeWidth="2.5" />
+                {(isComplete || isDrawing || isTargetPartner) && (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={orbR + (isTargetPartner ? 15 : 11)}
+                    fill="none"
+                    stroke={isTargetPartner ? '#ffffff' : col.light}
+                    strokeWidth={isTargetPartner ? '3.5' : '3'}
                     strokeDasharray={isComplete ? undefined : '8 6'}
-                    opacity={isDrawing ? 0.9 : 0.6}
+                    opacity={isDrawing || isTargetPartner ? 0.92 : 0.6}
                   />
                 )}
                 {/* 3D Crystal sphere body */}
@@ -194,17 +223,30 @@ export function ConnectDotsBoard({
                   strokeLinecap="round"
                   opacity="0.5"
                 />
-                {/* Inner glowing emblem */}
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={orbR * 0.36}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="2.5"
-                  opacity="0.65"
-                />
-                <circle cx={cx} cy={cy} r={orbR * 0.16} fill="#ffffff" opacity="0.85" />
+                {/* Inner glowing emblem or completion check */}
+                {isComplete ? (
+                  <path
+                    d={`M ${cx - 10} ${cy + 2} L ${cx - 2} ${cy + 10} L ${cx + 12} ${cy - 8}`}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <>
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={orbR * 0.36}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                      opacity="0.65"
+                    />
+                    <circle cx={cx} cy={cy} r={orbR * 0.16} fill="#ffffff" opacity="0.85" />
+                  </>
+                )}
                 {/* Top-left glossy curved specular shine */}
                 <ellipse
                   cx={cx - 10}
@@ -223,8 +265,8 @@ export function ConnectDotsBoard({
       </svg>
 
       {levelDone && !wonAll && (
-        <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center pointer-events-none animate-pop">
-          <div className="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm shadow-2xl flex items-center gap-1.5">
+        <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center pointer-events-none animate-pop">
+          <div className="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm shadow-2xl flex items-center gap-1.5 tabular-nums">
             <Sparkles className="w-4 h-4" /> Qua màn {levelIdx + 1}!
           </div>
         </div>

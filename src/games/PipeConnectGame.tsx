@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
+import { computeWaterDistances } from './tier2Logic';
 import { PipeBoard } from './pipeconnect/PipeBoard';
 import { PipeHud } from './pipeconnect/PipeHud';
 import { generatePipeLevel, traceWater } from './pipeconnect/pipe';
@@ -38,6 +39,11 @@ export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: P
     [tiles, currentLevel.size, currentLevel.sourceRow, currentLevel.sinkRow],
   );
 
+  const wetDist = useMemo(
+    () => computeWaterDistances(tiles, currentLevel.size, currentLevel.sourceRow),
+    [tiles, currentLevel.size, currentLevel.sourceRow],
+  );
+
   const completedCount = levelIdx + (flow.connected ? 1 : 0);
   const wonAll = completedCount >= totalLevels && flow.connected;
 
@@ -58,7 +64,7 @@ export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: P
       const nxt = levelIdx + 1;
       setLevelIdx(nxt);
       setTiles(levels[nxt].tiles.map((row) => row.map((t) => ({ ...t }))));
-    }, 620);
+    }, 640);
     return () => window.clearTimeout(id);
   }, [flow.connected, levelIdx, totalLevels, levels]);
 
@@ -87,13 +93,21 @@ export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: P
   useGameHotkeys({ KeyR: resetLevel });
 
   return (
-    <div className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
-      <PipeHud levelIdx={levelIdx} totalLevels={totalLevels} />
+    <div data-testid="pipeconnect-game" className="flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none">
+      <PipeHud
+        levelIdx={levelIdx}
+        totalLevels={totalLevels}
+        wetCount={flow.wet.size}
+        disabled={disabled}
+        connected={flow.connected}
+        onReset={resetLevel}
+      />
 
       <PipeBoard
         level={currentLevel}
         tiles={tiles}
         wet={flow.wet}
+        wetDist={wetDist}
         connected={flow.connected}
         wonAll={wonAll}
         levelIdx={levelIdx}
@@ -103,7 +117,6 @@ export function PipeConnectGame({ config, disabled, onScoreChange, onFinish }: P
 
       <p className="text-[11px] text-slate-400 text-center">
         Chạm vào các đoạn ống để xoay 90°, dẫn dòng nước xanh từ van <strong>VÀO</strong> bên trái sang bể <strong>RA</strong> bên phải.
-        {' '}Nhấn <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono text-slate-300">R</kbd> để xoay lại từ đầu màn.
       </p>
 
       {wonAll && (

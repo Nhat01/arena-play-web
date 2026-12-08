@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildBoard } from './generation';
+import { computeMinesweeperFlood, getMinesweeperChordTargets } from '../tier1Logic';
 import type { MinesweeperGameProps } from './types';
 
-/** Sinh bàn, xử lý mở ô lan, cắm cờ và trạng thái thắng/thua của Minesweeper. */
+/** Sinh bàn, xử lý mở ô lan theo đợt sóng BFS, cắm cờ và chord preview của Minesweeper. */
 export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: MinesweeperGameProps) {
   const { seed, rows, cols, mines, safeCells } = config;
 
@@ -19,6 +20,9 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
   );
   const [flagMode, setFlagMode] = useState(false);
   const [exploded, setExploded] = useState<{ r: number; c: number } | null>(null);
+  const [waveDepths, setWaveDepths] = useState<Map<string, number>>(() => new Map());
+  const [revealSeq, setRevealSeq] = useState(0);
+  const [chordPreview, setChordPreview] = useState<Set<string>>(() => new Set());
 
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
@@ -28,6 +32,8 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
     setFlagged(Array.from({ length: rows }, () => Array(cols).fill(false)));
     setExploded(null);
     setFlagMode(false);
+    setWaveDepths(new Map());
+    setChordPreview(new Set());
   }, [mineGrid, rows, cols]);
 
   const safeOpened = useMemo(() => {
@@ -54,25 +60,6 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
     }
   }, [safeOpened, safeCells, won, disabled, onScoreChange, onFinish]);
 
-  function openFlood(startR: number, startC: number, rev: boolean[][], flg: boolean[][]): boolean {
-    const stack = [[startR, startC]];
-    while (stack.length) {
-      const [r, c] = stack.pop()!;
-      if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
-      if (rev[r][c] || flg[r][c]) continue;
-      rev[r][c] = true;
-      if (mineGrid[r][c]) return true;
-      if (adjGrid[r][c] === 0) {
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            if (dr !== 0 || dc !== 0) stack.push([r + dr, c + dc]);
-          }
-        }
-      }
-    }
-    return false;
-  }
-
   function toggleFlag(r: number, c: number) {
     if (disabled || exploded || won || revealed[r][c]) return;
     navigator.vibrate?.(18);
@@ -84,20 +71,19 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
   }
 
   function handleCellClick(r: number, c: number) {
+    setChordPreview(new Set());
     if (longPressFiredRef.current) {
       longPressFiredRef.current = false;
       return;
     }
     if (disabled || exploded || won) return;
-    if (flagMode) {
+    if (flagMode && !revealed[r][c]) {
       toggleFlag(r, c);
       return;
     }
     if (flagged[r][c]) return;
 
-    const nextRev = revealed.map((row) => row.slice());
-    let hitMine = false;
-
+    let starts: Array<[number, number]> = [];
     if (revealed[r][c]) {
       const need = adjGrid[r][c];
       if (need <= 0) return;
@@ -112,20 +98,35 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
       if (flagsAround !== need) return;
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
-          if (openFlood(r + dr, c + dc, nextRev, flagged)) hitMine = true;
+          if (dr !== 0 || dc !== 0) starts.push([r + dr, c + dc]);
         }
       }
     } else {
-      hitMine = openFlood(r, c, nextRev, flagged);
+      starts = [[r, c]];
     }
 
-    setRevealed(nextRev);
-    if (hitMine) {
-      setExploded({ r, c });
+    const result = computeMinesweeperFlood(
+      starts,
+      rows,
+      cols,
+      mineGrid,
+      adjGrid,
+      revealed,
+      flagged,
+    );
+
+    if (result.waveDepths.size === 0 && !result.hitMine) return;
+
+    setRevealed(result.nextRevealed);
+    setWaveDepths(result.waveDepths);
+    setRevealSeq((s) => s + 1);
+
+    if (result.hitMine) {
+      setExploded(result.hitMine);
       let finalSafe = 0;
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
-          if (nextRev[i][j] && !mineGrid[i][j]) finalSafe++;
+          if (result.nextRevealed[i][j] && !mineGrid[i][j]) finalSafe++;
         }
       }
       onFinish({ score: finalSafe });
@@ -137,12 +138,19 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+    setChordPreview(new Set());
   }
 
-  /** Bắt đầu bấm giữ: sau 0.3s sẽ cắm/gỡ cờ. */
+  /** Bắt đầu bấm giữ: nếu là ô đã mở thì hiện vùng chord; nếu ô đóng thì cắm/gỡ cờ sau 0.3s. */
   function handleCellPointerDown(r: number, c: number) {
     longPressFiredRef.current = false;
     clearLongPress();
+    if (revealed[r]?.[c]) {
+      if ((adjGrid[r]?.[c] ?? 0) > 0) {
+        setChordPreview(getMinesweeperChordTargets(r, c, rows, cols, revealed, flagged));
+      }
+      return;
+    }
     longPressTimerRef.current = window.setTimeout(() => {
       longPressFiredRef.current = true;
       toggleFlag(r, c);
@@ -155,6 +163,8 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
     setRevealed(Array.from({ length: rows }, () => Array(cols).fill(false)));
     setFlagged(Array.from({ length: rows }, () => Array(cols).fill(false)));
     setExploded(null);
+    setWaveDepths(new Map());
+    setChordPreview(new Set());
   }, [disabled, won, rows, cols]);
 
   return {
@@ -166,6 +176,9 @@ export function useMinesweeper({ config, disabled, onScoreChange, onFinish }: Mi
     flagMode,
     setFlagMode,
     exploded,
+    waveDepths,
+    revealSeq,
+    chordPreview,
     safeOpened,
     flagCount,
     won,

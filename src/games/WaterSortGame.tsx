@@ -11,6 +11,7 @@ import {
 } from './watersort/logic';
 import { getLiquidColor } from './watersort/palette';
 import { useGameHotkeys } from '../shared/useGameHotkeys';
+import { computeWaterSortUiHints } from './tier3Logic';
 import type { PourAnim, Tube, WaterSortGameProps } from './watersort/types';
 
 // Đổi thành true nếu muốn hiện lại nút Gợi ý để test, false để ẩn đi
@@ -43,6 +44,7 @@ export function WaterSortGame({
   const [hintMove, setHintMove] = useState<{ fromIdx: number; toIdx: number } | null>(null);
   const [pourAnim, setPourAnim] = useState<PourAnim | null>(null);
   const [shakeIdx, setShakeIdx] = useState<number | null>(null);
+  const [justSolvedIdx, setJustSolvedIdx] = useState<number | null>(null);
   const [moves, setMoves] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [won, setWon] = useState(false);
@@ -51,6 +53,7 @@ export function WaterSortGame({
   const tubeRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const timersRef = useRef<number[]>([]);
   const finishedRef = useRef(false);
+  const prevSolvedSetRef = useRef<Set<number>>(new Set());
   const onScoreChangeRef = useRef(onScoreChange);
   const onFinishRef = useRef(onFinish);
 
@@ -72,11 +75,13 @@ export function WaterSortGame({
   useEffect(() => {
     clearTimers();
     finishedRef.current = false;
+    prevSolvedSetRef.current = new Set();
     setTubes(initialTubes);
     setSelectedIdx(null);
     setHintMove(null);
     setPourAnim(null);
     setShakeIdx(null);
+    setJustSolvedIdx(null);
     setMoves(0);
     setFeedback(null);
     setWon(false);
@@ -89,6 +94,29 @@ export function WaterSortGame({
     () => computeWaterSortMetrics(tubes, colors, tubeCapacity),
     [tubes, colors, tubeCapacity],
   );
+
+  const { validTargets, solvedIndices } = useMemo(
+    () => computeWaterSortUiHints(tubes, pourAnim ? null : selectedIdx, tubeCapacity),
+    [tubes, pourAnim, selectedIdx, tubeCapacity],
+  );
+
+  useEffect(() => {
+    if (pourAnim) return;
+    let newlySolved: number | null = null;
+    for (const idx of solvedIndices) {
+      if (!prevSolvedSetRef.current.has(idx)) {
+        newlySolved = idx;
+      }
+    }
+    prevSolvedSetRef.current = new Set(solvedIndices);
+    if (newlySolved !== null) {
+      setJustSolvedIdx(newlySolved);
+      const id = window.setTimeout(() => {
+        setJustSolvedIdx((cur) => (cur === newlySolved ? null : cur));
+      }, 650);
+      timersRef.current.push(id);
+    }
+  }, [solvedIndices, pourAnim]);
 
   const showMicroFeedback = useCallback((msg: string) => {
     setFeedback(msg);
@@ -242,8 +270,10 @@ export function WaterSortGame({
 
   const handleReset = useCallback(() => {
     if (disabled || won || pourAnim) return;
+    prevSolvedSetRef.current = new Set();
     setSelectedIdx(null);
     setHintMove(null);
+    setJustSolvedIdx(null);
     setFeedback(null);
     setTubes(initialTubes);
     setMoves(0);
@@ -285,92 +315,92 @@ export function WaterSortGame({
   const segmentHeightPct = 100 / tubeCapacity;
 
   return (
-    <div className="max-w-[960px] mx-auto px-3 sm:px-6 py-4 sm:py-6 select-none animate-pop">
+    <div
+      data-testid="watersort-game"
+      className="w-full max-w-[840px] mx-auto px-2 sm:px-6 py-3 sm:py-5 select-none animate-pop"
+    >
       <section
         aria-label="Trò chơi Rót Nước"
-        className="glass-card rounded-3xl p-4 sm:p-6 space-y-5 relative"
+        className="w-full space-y-4 relative"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden bg-gradient-to-b from-cyan-500/8 via-transparent to-indigo-500/8"
-        />
 
-        {/* Compact Top HUD */}
-        <header className="relative flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/10">
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/30">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Hoàn thành
+        {/* Compact Unboxed Top HUD */}
+        <header className="relative space-y-2.5 pb-3 border-b border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+              <span className="font-semibold text-slate-400">
+                Hoàn thành{' '}
+                <strong
+                  data-testid="watersort-solved-count"
+                  className="font-mono text-sm font-extrabold text-emerald-300 tabular-nums"
+                >
+                  {solvedCount}/{colors}
+                </strong>
               </span>
-              <span
-                data-testid="watersort-solved-count"
-                className="font-mono text-sm font-extrabold text-emerald-300 tabular-nums"
-              >
-                {solvedCount}/{colors}
+              <span className="text-slate-600" aria-hidden="true">
+                ·
               </span>
-            </div>
-
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-white/10">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Số nước
+              <span className="font-semibold text-slate-400">
+                <strong
+                  data-testid="watersort-moves"
+                  className="font-mono text-sm font-extrabold text-white tabular-nums"
+                >
+                  {moves}
+                </strong>{' '}
+                nước
               </span>
-              <span
-                data-testid="watersort-moves"
-                className="font-mono text-sm font-extrabold text-white tabular-nums"
-              >
-                {moves}
+              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
+                ·
               </span>
-            </div>
-
-            <div className="hidden sm:flex items-center gap-2 pl-1">
-              <div className="w-28 h-2 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <span className="font-mono text-xs font-bold text-cyan-300 tabular-nums">
+              <span className="hidden sm:inline font-mono font-bold text-cyan-300 tabular-nums">
                 {pct}%
               </span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {SHOW_HINT_BUTTON && (
+            <div className="flex items-center gap-2">
+              {SHOW_HINT_BUTTON && (
+                <button
+                  type="button"
+                  data-testid="watersort-hint-btn"
+                  onClick={handleHint}
+                  disabled={disabled || won || !!pourAnim}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-amber-200 whitespace-nowrap shrink-0 transition cursor-pointer"
+                >
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Gợi ý</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                data-testid="watersort-hint-btn"
-                onClick={handleHint}
-                disabled={disabled || won || !!pourAnim}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-amber-200 transition cursor-pointer"
+                onClick={handleReset}
+                disabled={disabled || won || !!pourAnim || moves === 0}
+                title="Xếp lại bàn chơi (phím R)"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-rose-500/20 hover:border-rose-400/40 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap shrink-0 transition cursor-pointer active:scale-95"
               >
-                <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
-                <span>Gợi ý</span>
+                <RotateCcw className="w-3.5 h-3.5 text-rose-300" />
+                <span>Xếp lại</span>
+                <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
+                  R
+                </kbd>
               </button>
-            )}
+            </div>
+          </div>
 
-            <button
-              type="button"
-              onClick={handleReset}
-              disabled={disabled || won || !!pourAnim || moves === 0}
-              title="Xếp lại bàn chơi (phím R)"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-rose-500/20 hover:border-rose-400/40 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-rose-300" />
-              <span>Xếp lại</span>
-              <kbd className="rounded border border-white/15 bg-slate-950/70 px-1 py-0.5 text-[10px] font-mono leading-none text-slate-400">
-                R
-              </kbd>
-            </button>
+          <div className="w-full h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300"
+              style={{ width: `${pct}%` }}
+            />
           </div>
         </header>
 
         {/* Micro Status / Victory Banner */}
-        <div className="relative min-h-[28px] flex items-center justify-center">
+        <div className="relative min-h-[26px] flex items-center justify-center">
           {won ? (
             <div
               data-testid="watersort-victory"
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs sm:text-sm font-bold text-emerald-200 animate-pop"
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-300 tabular-nums animate-pop"
             >
               <Sparkles className="w-4 h-4 text-emerald-300" />
               <span>
@@ -380,7 +410,7 @@ export function WaterSortGame({
           ) : feedback ? (
             <div
               role="status"
-              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-xl bg-cyan-500/12 border border-cyan-400/30 text-xs font-medium text-cyan-200"
+              className="inline-flex items-center gap-2 text-xs font-medium text-cyan-200 animate-pop"
             >
               {feedback}
             </div>
@@ -394,7 +424,7 @@ export function WaterSortGame({
         </div>
 
         {/* Tubes Arena Board */}
-        <div ref={boardRef} className="relative pt-11 pb-3 px-1 sm:px-4">
+        <div ref={boardRef} className="relative pt-9 pb-3 px-1 sm:px-4">
           {/* Continuous Glossy SVG Pour Stream */}
           {pourAnim && pourAnim.stage === 'pour' && streamSpec && (
             <svg
@@ -411,7 +441,6 @@ export function WaterSortGame({
                 </filter>
               </defs>
 
-              {/* Soft Outer Glow Stream */}
               <path
                 d={`M ${pourAnim.sx} ${pourAnim.sy} Q ${(pourAnim.sx + pourAnim.ex) / 2} ${(pourAnim.sy + pourAnim.ey) / 2 - 12} ${pourAnim.ex} ${pourAnim.ey}`}
                 fill="none"
@@ -422,7 +451,6 @@ export function WaterSortGame({
                 filter="url(#liquid-glow)"
               />
 
-              {/* Solid Main Liquid Stream */}
               <path
                 d={`M ${pourAnim.sx} ${pourAnim.sy} Q ${(pourAnim.sx + pourAnim.ex) / 2} ${(pourAnim.sy + pourAnim.ey) / 2 - 12} ${pourAnim.ex} ${pourAnim.ey}`}
                 fill="none"
@@ -431,7 +459,6 @@ export function WaterSortGame({
                 strokeLinecap="round"
               />
 
-              {/* Specular Shimmer Inside Stream */}
               <path
                 d={`M ${pourAnim.sx} ${pourAnim.sy} Q ${(pourAnim.sx + pourAnim.ex) / 2} ${(pourAnim.sy + pourAnim.ey) / 2 - 12} ${pourAnim.ex} ${pourAnim.ey}`}
                 fill="none"
@@ -442,7 +469,6 @@ export function WaterSortGame({
                 className="animate-stream-shimmer"
               />
 
-              {/* Impact Splash & Ripple at Liquid Surface */}
               <circle
                 cx={pourAnim.ex}
                 cy={pourAnim.ey}
@@ -463,7 +489,7 @@ export function WaterSortGame({
           )}
 
           <div
-            className={`grid ${getGridColumnsClass(tubes.length)} gap-x-3 gap-y-10 sm:gap-x-5 sm:gap-y-12 justify-items-center`}
+            className={`grid ${getGridColumnsClass(tubes.length)} gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-11 justify-items-center`}
           >
             {tubes.map((baseTube, idx) => {
               const isSelected = selectedIdx === idx && !pourAnim;
@@ -471,8 +497,6 @@ export function WaterSortGame({
               const isPourDst = pourAnim?.toIdx === idx;
               const isReturning = isPourSrc && pourAnim.stage === 'return';
 
-              // Chọn mảng lớp để render mượt: ống nguồn giữ nguyên lớp khi 'move'/'pour' rồi thu hẹp lớp trên,
-              // ống đích render kèm lớp mới với height=0 ở 'move' rồi nở lên ở 'pour'.
               let renderTube = baseTube;
               if (isPourSrc && pourAnim.stage === 'return') {
                 renderTube = pourAnim.nextTubes[idx];
@@ -480,13 +504,10 @@ export function WaterSortGame({
                 renderTube = pourAnim.nextTubes[idx];
               }
 
-              const isSolved = !pourAnim && isSolvedTube(baseTube, tubeCapacity);
+              const isSolved = !pourAnim && solvedIndices.has(idx);
+              const isJustSolved = justSolvedIdx === idx;
               const isHintTarget = SHOW_HINT_BUTTON && !pourAnim && hintMove?.toIdx === idx;
-              const isValidTarget =
-                selectedIdx !== null &&
-                selectedIdx !== idx &&
-                !pourAnim &&
-                canPourTube(selectedIdx, idx, tubes, tubeCapacity);
+              const isValidTarget = validTargets.has(idx);
 
               const topColor =
                 renderTube.length > 0
@@ -518,11 +539,17 @@ export function WaterSortGame({
                   {isSolved && (
                     <span
                       aria-label={`Ống ${idx + 1} đã hoàn thành`}
-                      className="absolute -top-6 z-30 whitespace-nowrap inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-200"
+                      className="absolute -top-6 z-30 w-5 h-5 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center shadow-[0_0_12px_rgba(52,211,153,0.75)] animate-pop"
                     >
-                      <Check className="w-2.5 h-2.5" strokeWidth={3} />
-                      Xong
+                      <Check className="w-3 h-3" strokeWidth={3} />
                     </span>
+                  )}
+
+                  {isJustSolved && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-2 rounded-[32px] border-2 border-emerald-400/80 animate-tube-flare z-30"
+                    />
                   )}
 
                   <button
@@ -548,9 +575,9 @@ export function WaterSortGame({
                         : isHintTarget
                           ? 'border-amber-400/90 bg-amber-500/15 ring-2 ring-amber-400/45'
                           : isSolved
-                            ? 'border-emerald-400/65 bg-emerald-950/20'
+                            ? 'border-emerald-400/70 bg-emerald-950/25'
                             : isValidTarget
-                              ? 'border-cyan-400/70 bg-cyan-950/20 hover:-translate-y-1.5'
+                              ? 'border-cyan-400/75 bg-cyan-950/20 hover:-translate-y-1.5'
                               : isPourDst
                                 ? 'border-cyan-300/80 bg-slate-900/50'
                                 : 'border-slate-500/45 hover:border-slate-300/65 bg-slate-900/45 hover:-translate-y-1'

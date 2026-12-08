@@ -1,3 +1,4 @@
+import { computeBubbleAimRay, computeBubbleDangerProximity } from '../tier3Logic';
 import {
   BUBBLE_PALETTE,
   CANNON_X,
@@ -32,24 +33,29 @@ export function drawBubble(
   grad.addColorStop(1, pal.dark);
 
   ctx.save();
+  // Nhẹ hơn shadowBlur rất nhiều trên Canvas2D phần mềm mà vẫn có viền phát sáng sắc nét
+  ctx.beginPath();
+  ctx.arc(x, y, radius + 1.4, 0, Math.PI * 2);
+  ctx.fillStyle = pal.glow;
+  ctx.globalAlpha = 0.28;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = grad;
-  ctx.shadowColor = pal.glow;
-  ctx.shadowBlur = 8;
   ctx.fill();
-  ctx.shadowBlur = 0;
 
   // Điểm sáng bóng trên vành
   ctx.beginPath();
   ctx.arc(x - radius * 0.3, y - radius * 0.34, radius * 0.22, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillStyle = 'rgba(255,255,255,0.62)';
   ctx.fill();
   ctx.restore();
 }
 
-/** Vẽ toàn bộ khung cảnh: nền, lưới bóng, tia ngắm, pháo và hiệu ứng hạt. */
-export function drawArena(ctx: CanvasRenderingContext2D, st: BubbleGameState) {
+/** Vẽ toàn bộ khung cảnh: nền, vùng cảnh báo, lưới bóng, tia ngắm có điểm chạm, pháo và hiệu ứng hạt. */
+export function drawArena(ctx: CanvasRenderingContext2D, st: BubbleGameState, nowMs = 0) {
   // Nền vũ trụ
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#070d1f');
@@ -65,11 +71,22 @@ export function drawArena(ctx: CanvasRenderingContext2D, st: BubbleGameState) {
     }
   }
 
+  // Cảnh báo phát sáng nhẹ khi bóng chạm gần vạch đỏ
+  const danger = computeBubbleDangerProximity(st.grid, st.parity, DANGER_Y);
+  if (danger.isCritical && !st.ended) {
+    const pulse = 0.55 + 0.45 * Math.sin(nowMs * 0.008);
+    const warnGrad = ctx.createLinearGradient(0, DANGER_Y - 56, 0, DANGER_Y + 6);
+    warnGrad.addColorStop(0, 'rgba(244,63,94,0)');
+    warnGrad.addColorStop(1, `rgba(244,63,94,${(0.22 * pulse).toFixed(3)})`);
+    ctx.fillStyle = warnGrad;
+    ctx.fillRect(0, DANGER_Y - 56, W, 62);
+  }
+
   // Vạch cảnh báo
   ctx.save();
   ctx.setLineDash([7, 7]);
-  ctx.strokeStyle = 'rgba(244,63,94,0.55)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = danger.isCritical ? 'rgba(251,113,133,0.85)' : 'rgba(244,63,94,0.52)';
+  ctx.lineWidth = danger.isCritical ? 2.4 : 2;
   ctx.beginPath();
   ctx.moveTo(10, DANGER_Y);
   ctx.lineTo(W - 10, DANGER_Y);
@@ -87,57 +104,56 @@ export function drawArena(ctx: CanvasRenderingContext2D, st: BubbleGameState) {
     }
   }
 
-  // Tia ngắm có phản xạ 1 lần
+  // Tia ngắm có phản xạ & vòng điểm chạm
   if (!st.bullet && !st.ended) {
-    ctx.save();
     const pal = BUBBLE_PALETTE[(st.curColor - 1) % BUBBLE_PALETTE.length];
-    ctx.strokeStyle = pal.light;
-    ctx.globalAlpha = 0.7;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([6, 8]);
-    ctx.beginPath();
-    let lx = CANNON_X;
-    let ly = CANNON_Y;
-    let dx = Math.cos(st.angle);
-    let dy = Math.sin(st.angle);
-    ctx.moveTo(lx, ly);
+    const ray = computeBubbleAimRay(st.grid, st.parity, CANNON_X, CANNON_Y, st.angle);
+    if (ray.points.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = pal.light;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+      ctx.moveTo(ray.points[0].x, ray.points[0].y);
+      for (let i = 1; i < ray.points.length; i++) {
+        ctx.lineTo(ray.points[i].x, ray.points[i].y);
+      }
+      ctx.stroke();
 
-    for (let step = 0; step < 32; step++) {
-      lx += dx * 12;
-      ly += dy * 12;
-      if (lx <= R) {
-        lx = R;
-        dx = Math.abs(dx);
-        ctx.lineTo(lx, ly);
-      } else if (lx >= W - R) {
-        lx = W - R;
-        dx = -Math.abs(dx);
-        ctx.lineTo(lx, ly);
+      // Điểm phản xạ tường
+      if (ray.bounced && ray.points.length >= 3) {
+        const bPt = ray.points[1];
+        ctx.setLineDash([]);
+        ctx.fillStyle = pal.light;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(bPt.x, bPt.y, 4, 0, Math.PI * 2);
+        ctx.fill();
       }
-      if (ly <= R + 6) break;
-      let hitGrid = false;
-      for (let r = 0; r < st.grid.length && !hitGrid; r++) {
-        for (let c = 0; c < st.grid[r].length; c++) {
-          if (st.grid[r][c] > 0) {
-            const p = cellCenter(r, c, st.parity);
-            if (Math.hypot(lx - p.x, ly - p.y) <= R * 1.78) {
-              hitGrid = true;
-              break;
-            }
-          }
-        }
-      }
-      if (hitGrid) break;
+
+      // Vòng tâm ngắm tại điểm va chạm dự kiến
+      const endPt = ray.points[ray.points.length - 1];
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.88;
+      ctx.strokeStyle = pal.light;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(endPt.x, endPt.y, R * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = pal.mid;
+      ctx.fill();
+      ctx.restore();
     }
-    ctx.lineTo(lx, ly);
-    ctx.stroke();
-    ctx.restore();
   }
 
-  // Nòng pháo
+  // Nòng pháo (có độ giật khi bắn)
+  const recoilShift = st.recoil * 6;
   ctx.save();
   ctx.translate(CANNON_X, CANNON_Y);
   ctx.rotate(st.angle + Math.PI / 2);
+  ctx.translate(0, recoilShift);
   ctx.fillStyle = '#334155';
   ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 2;
@@ -165,7 +181,17 @@ export function drawArena(ctx: CanvasRenderingContext2D, st: BubbleGameState) {
     drawBubble(ctx, st.bullet.x, st.bullet.y, st.bullet.color, R - 1.5);
   }
 
-  // Bóng rơi & hạt nổ
+  // Vòng sóng nổ & bóng rơi & hạt nổ
+  for (const rg of st.rings) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, rg.alpha);
+    ctx.strokeStyle = rg.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(rg.x, rg.y, rg.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   for (const fb of st.falling) {
     drawBubble(ctx, fb.x, fb.y, fb.color, R - 2);
   }

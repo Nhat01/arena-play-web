@@ -58,7 +58,7 @@ export function UnblockMeGame({ config, disabled, onScoreChange, onFinish }: Unb
       setBlocks(parseBlocks(selectedLevels[nextIdx]));
       setMoves(0);
       setDrag(null);
-    }, 380);
+    }, 460);
     return () => clearTimeout(id);
   }, [levelSolved, levelIdx, totalLevels, selectedLevels]);
 
@@ -94,7 +94,7 @@ export function UnblockMeGame({ config, disabled, onScoreChange, onFinish }: Unb
   }, [drag, blocks]);
 
   return (
-    <div className="flex flex-col items-center gap-4 p-3 sm:p-5 select-none">
+    <div data-testid="unblockme-game" className="flex flex-col items-center gap-4 p-3 sm:p-5 select-none">
       <UnblockToolbar
         levelIdx={levelIdx}
         totalLevels={totalLevels}

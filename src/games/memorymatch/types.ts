@@ -23,7 +23,10 @@ export interface Layout {
 
 export interface CardProps {
   idx: number;
+  cardKind: number;
   icon: string;
+  dealSeq: number;
+  dealDelayMs: number;
   isOpen: boolean;
   isDone: boolean;
   isWrong: boolean;

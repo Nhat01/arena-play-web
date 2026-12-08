@@ -1,4 +1,4 @@
-/** CSS riêng cho hiệu ứng lật thẻ 3D và nhịp nháy khi ghép đúng. */
+/** CSS riêng cho hiệu ứng lật thẻ 3D, họa tiết mặt sau và nhịp nháy khi ghép đúng. */
 export function MemoryMatchStyles() {
   return (
     <style>{`
@@ -28,17 +28,16 @@ export function MemoryMatchStyles() {
       .mem-face-front {
         transform: rotateY(180deg);
       }
-      /* Biểu tượng tự co giãn theo kích thước ô */
-      .mem-icon {
-        font-size: 1.75rem;
-        font-size: clamp(1.25rem, 52cqw, 3.5rem);
-        line-height: 1;
-      }
-      .mem-back-icon {
-        width: 1.5rem;
-        height: 1.5rem;
-        width: clamp(1rem, 30cqw, 2rem);
-        height: clamp(1rem, 30cqw, 2rem);
+      .mem-back-pattern {
+        background-image:
+          radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.14), transparent 65%),
+          repeating-linear-gradient(
+            45deg,
+            rgba(255, 255, 255, 0.03) 0px,
+            rgba(255, 255, 255, 0.03) 2px,
+            transparent 2px,
+            transparent 8px
+          );
       }
       @keyframes memShake {
         0%, 100% { transform: translateX(0); }
@@ -48,13 +47,20 @@ export function MemoryMatchStyles() {
       @keyframes memMatchPulse {
         0% { transform: scale(1); }
         45% { transform: scale(1.08); }
-        100% { transform: scale(0.96); }
+        100% { transform: scale(0.97); }
+      }
+      @keyframes memSparkRing {
+        0% { transform: scale(0.75); opacity: 0.95; }
+        100% { transform: scale(1.22); opacity: 0; }
       }
       .mem-shake {
-        animation: memShake 0.34s ease-in-out;
+        animation: memShake 0.32s ease-in-out;
       }
       .mem-matched-pop {
-        animation: memMatchPulse 0.42s ease-out forwards;
+        animation: memMatchPulse 0.4s ease-out forwards;
+      }
+      .mem-spark-ring {
+        animation: memSparkRing 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
     `}</style>
   );

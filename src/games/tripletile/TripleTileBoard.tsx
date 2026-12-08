@@ -1,5 +1,6 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { SYMBOLS } from './symbols';
+import { TileArt } from './TileArt';
 import type { BoardTile } from './types';
 
 interface TripleTileBoardProps {
@@ -9,10 +10,11 @@ interface TripleTileBoardProps {
   gameOver: 'won' | 'lost' | null;
   clearedTriplets: number;
   totalTriplets: number;
+  registerTileRef: (id: number, el: HTMLButtonElement | null) => void;
   onTilePick: (tileId: number) => void;
 }
 
-/** Bàn cờ xếp lớp 3D với các ô hoa quả nhiều tầng. */
+/** Bàn cờ xếp lớp 3D với các ô vector sắc nét nhiều tầng. */
 export function TripleTileBoard({
   sortedBoard,
   blockedSet,
@@ -20,6 +22,7 @@ export function TripleTileBoard({
   gameOver,
   clearedTriplets,
   totalTriplets,
+  registerTileRef,
   onTilePick,
 }: TripleTileBoardProps) {
   const pctLeft = (x: number) => `${(x / 6) * 100}%`;
@@ -40,6 +43,7 @@ export function TripleTileBoard({
           return (
             <button
               key={tile.id}
+              ref={(el) => registerTileRef(tile.id, el)}
               type="button"
               disabled={blocked || disabled || !!gameOver}
               onPointerDown={(e) => {
@@ -58,10 +62,10 @@ export function TripleTileBoard({
                   ? '0 4px 0 #334155, 0 8px 12px rgba(0,0,0,0.55)'
                   : '0 5px 0 #c5bba9, 0 9px 18px rgba(0,0,0,0.6), inset 0 1px 0 #ffffff',
               }}
-              className={`absolute rounded-xl flex flex-col items-center justify-center touch-manipulation border transition-transform duration-75 ${
+              className={`absolute rounded-xl flex flex-col items-center justify-center touch-manipulation border transition-transform duration-100 ${
                 blocked
                   ? 'bg-gradient-to-b from-slate-600 to-slate-700 border-slate-500/70 cursor-not-allowed brightness-[0.5] saturate-[0.65]'
-                  : 'bg-gradient-to-b from-[#fffef9] via-[#fbf6ec] to-[#ece3d2] border-amber-100/90 hover:brightness-105 active:scale-95 active:translate-y-0.5 cursor-pointer'
+                  : 'bg-gradient-to-b from-[#fffef9] via-[#fbf6ec] to-[#ece3d2] border-amber-100/90 hover:-translate-y-0.5 hover:brightness-105 active:scale-95 active:translate-y-0.5 cursor-pointer'
               }`}
             >
               <div
@@ -73,16 +77,14 @@ export function TripleTileBoard({
                 {!blocked && (
                   <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/55 to-transparent" />
                 )}
-                <span className="text-[clamp(1.2rem,4.6vw,2rem)] leading-none drop-shadow-sm relative z-10">
-                  {sym.emoji}
-                </span>
+                <TileArt kind={tile.kind} className="w-[78%] h-[78%] relative z-10 drop-shadow-sm" />
               </div>
             </button>
           );
         })}
 
         {gameOver && (
-          <div className="absolute inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center gap-2 p-4 text-center rounded-2xl">
+          <div className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 p-4 text-center rounded-2xl animate-pop">
             {gameOver === 'won' ? (
               <>
                 <CheckCircle2 className="w-12 h-12 text-emerald-400" />

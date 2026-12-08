@@ -11,7 +11,7 @@ interface BubbleCanvasProps {
   fireBullet: () => void;
 }
 
-/** Sân đấu canvas và các lớp phủ điểm/chiến thắng/thua. */
+/** Sân đấu canvas và các lớp phủ điểm/chiến thắng/thua (không dùng backdrop-filter trên Canvas2D). */
 export function BubbleCanvas({
   canvasRef,
   score,
@@ -44,23 +44,23 @@ export function BubbleCanvas({
       />
 
       {scorePop && (
-        <div className="absolute top-4 left-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-fuchsia-400 text-slate-950 font-mono font-extrabold text-sm shadow-lg pointer-events-none animate-float-badge">
+        <div className="absolute top-4 left-1/2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-fuchsia-400 text-slate-950 font-mono font-extrabold text-sm tabular-nums shadow-lg pointer-events-none animate-float-badge">
           {scorePop}
         </div>
       )}
 
       {gameOver && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+        <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center animate-pop">
           {gameOver === 'won' ? (
             <>
               <Sparkles className="w-10 h-10 text-emerald-400 mb-2" />
-              <div className="text-xl font-extrabold text-emerald-300">CHIẾN THẮNG!</div>
-              <div className="text-xs text-slate-300 mt-1">Đạt {score} điểm</div>
+              <div className="text-xl font-extrabold text-emerald-300">Chiến thắng!</div>
+              <div className="text-xs text-slate-300 mt-1 tabular-nums">Đạt {score} điểm</div>
             </>
           ) : (
             <>
-              <div className="text-xl font-extrabold text-rose-400">TRÀN VẠCH ĐỎ!</div>
-              <div className="text-xs text-slate-300 mt-1">Điểm của bạn: {score}</div>
+              <div className="text-xl font-extrabold text-rose-400">Tràn vạch đỏ!</div>
+              <div className="text-xs text-slate-300 mt-1 tabular-nums">Điểm của bạn: {score}</div>
             </>
           )}
         </div>
