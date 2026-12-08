@@ -72,7 +72,7 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
   const folderName = current.image_a.split('/')[0]?.toUpperCase() || `MÀN ${levelIdx + 1}`;
 
   return (
-    <div data-testid="spotdiff-game" className="flex flex-col items-center gap-2.5 sm:gap-3 p-2 sm:p-4 select-none">
+    <div data-testid="spotdiff-game" className="flex flex-col items-center gap-1.5 sm:gap-3 p-1.5 sm:p-4 select-none">
       <SpotHud
         folderName={folderName}
         levelIdx={levelIdx}
@@ -86,7 +86,7 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
       />
 
       {/* Dual Real 3D Scenes */}
-      <div className="relative w-full grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3">
+      <div className="relative w-full grid grid-cols-1 md:grid-cols-2 gap-1.5 sm:gap-3">
         <SpotPanel
           current={current}
           modified={false}
@@ -139,8 +139,11 @@ export function SpotDiffGame(props: SpotDiffGameProps) {
         )}
       </div>
 
-      <p className="text-[11px] text-slate-400 text-center">
-        So sánh hai bức ảnh 3D rồi chạm thẳng vào các chi tiết khác nhau (trên Ảnh A hoặc Ảnh B đều được). Tối đa sai {maxMistakes} lần!
+      <p className="text-[11px] text-slate-400 text-center leading-tight">
+        <span className="sm:hidden">Chạm điểm khác nhau trên Ảnh A hoặc B · Sai tối đa {maxMistakes} lần</span>
+        <span className="hidden sm:inline">
+          So sánh hai bức ảnh 3D rồi chạm thẳng vào các chi tiết khác nhau (trên Ảnh A hoặc Ảnh B đều được). Tối đa sai {maxMistakes} lần!
+        </span>
       </p>
     </div>
   );

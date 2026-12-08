@@ -8,6 +8,7 @@ import {
 } from '../tier2Logic';
 import { CELL } from './piece';
 import { computeDropCluster } from './dropLogic';
+import { classifyTrayPointerMove } from './trayLogic';
 import type { DragState, PieceDef, PlacedPiece } from './types';
 
 interface UseJigsawDragArgs {
@@ -111,8 +112,26 @@ export function useJigsawDrag({
   useEffect(() => {
     if (!dragState) return;
     const onMove = (e: PointerEvent) => {
-      const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
-      const moved = dragState.moved || dist > 4;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      let moved = dragState.moved;
+
+      if (!moved) {
+        const gesture = classifyTrayPointerMove(
+          dx,
+          dy,
+          dragState.pointerType ?? e.pointerType,
+          dragState.source === 'tray' && !!dragState.fromVerticalDrawer,
+        );
+        if (gesture === 'scroll') {
+          setSnapPreview([]);
+          setIsOverTray(false);
+          setDragState(null);
+          return;
+        }
+        moved = gesture === 'drag';
+      }
+
       setDragState((prev) => (prev ? { ...prev, clientX: e.clientX, clientY: e.clientY, moved } : null));
 
       if (moved) {
@@ -174,13 +193,19 @@ export function useJigsawDrag({
       setDragState(null);
     };
 
+    const onCancel = () => {
+      setSnapPreview([]);
+      setIsOverTray(false);
+      setDragState(null);
+    };
+
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('pointercancel', onCancel);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('pointercancel', onCancel);
     };
   }, [dragState, clientToBoard, checkOverTray, dropClusterOnBoard, cols, rows, boardPieces, pieces, setBoardPieces, setZOrder]);
 
@@ -214,9 +239,15 @@ export function useJigsawDrag({
     });
   }
 
-  function handleTrayPiecePointerDown(e: React.PointerEvent<HTMLDivElement>, id: number) {
+  function handleTrayPiecePointerDown(
+    e: React.PointerEvent<HTMLDivElement>,
+    id: number,
+    fromVerticalDrawer = false,
+  ) {
     if (disabled) return;
-    e.preventDefault();
+    if (!(fromVerticalDrawer && e.pointerType === 'touch')) {
+      e.preventDefault();
+    }
     setDragState({
       source: 'tray',
       pieceIds: [id],
@@ -229,6 +260,8 @@ export function useJigsawDrag({
       grabOffsetY: 0,
       cellPx: getCellPx(),
       moved: false,
+      pointerType: e.pointerType,
+      fromVerticalDrawer,
     });
   }
 

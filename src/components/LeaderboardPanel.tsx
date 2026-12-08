@@ -181,8 +181,11 @@ export function LeaderboardPanel({ round, me, meLive, leaderboard }: Props) {
                         <Clock className="w-3 h-3" /> {formatDurationCompact(row.timeMs)}
                       </span>
                     ) : (
-                      <span className="font-mono text-[11px] font-bold text-cyan-300">
-                        {row.progress ?? 0}%
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                        {row.score > 0 && (
+                          <span className="text-slate-400 font-semibold">{row.score}đ</span>
+                        )}
+                        <span className="font-bold text-cyan-300">{row.progress ?? 0}%</span>
                       </span>
                     )}
                   </div>

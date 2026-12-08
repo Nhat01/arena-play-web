@@ -4,6 +4,7 @@ import { createRng } from '../shared/rng';
 import { useGameHotkeys } from '../shared/useGameHotkeys';
 import { toast } from '../components/Toast';
 import { PikachuBoard } from './pikachu/PikachuBoard';
+import { shouldTransposePikachu } from './pikachu/layout';
 import {
   applyGravity,
   findAnyPair,
@@ -44,7 +45,23 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
   const [beams, setBeams] = useState<Beam[]>([]);
   const [poppingTiles, setPoppingTiles] = useState<PoppingTile[]>([]);
   const [shuffleNotice, setShuffleNotice] = useState(false);
+  const [isMobilePortrait, setIsMobilePortrait] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false,
+  );
   const beamIdRef = useRef(1);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const sync = () => setIsMobilePortrait(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      mq.removeEventListener?.('change', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
 
   useEffect(() => {
     setGrid(initialGrid);
@@ -133,9 +150,10 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
   }
 
   const pct = totalPairs > 0 ? Math.round((matchedPairs / totalPairs) * 100) : 0;
+  const transpose = shouldTransposePikachu(rows, cols, isMobilePortrait);
 
   return (
-    <div data-testid="pikachu-game" className="flex flex-col items-center gap-3 p-2 sm:p-4 select-none">
+    <div data-testid="pikachu-game" className="flex flex-col items-center gap-2 sm:gap-3 p-1.5 sm:p-4 select-none">
       {/* Toolbar gọn: chỉ hiển thị tiến độ và trọng lực */}
       <div className="w-full max-w-[760px] space-y-1.5 px-0.5 tabular-nums">
         <div className="flex items-center justify-between gap-2 text-xs">
@@ -165,6 +183,7 @@ export function PikachuGame({ config, disabled, onScoreChange, onFinish }: Pikac
         grid={grid}
         rows={rows}
         cols={cols}
+        transpose={transpose}
         selected={selected}
         mismatchPt={mismatchPt}
         beams={beams}

@@ -202,12 +202,21 @@ export function GameStage({
   const latestScoreRef = useRef(0);
   const latestProgressRef = useRef(0);
   const latestLinesRef = useRef<number | undefined>(undefined);
+  const hasPendingProgressRef = useRef(false);
   const finishedRef = useRef(me.finished);
   const submittingRef = useRef(false);
   const boardCaptureRef = useRef<HTMLDivElement>(null);
   const capturingFrameRef = useRef(false);
   const lastFrameHashRef = useRef(0);
   const lastFrameSizeRef = useRef(0);
+
+  useEffect(() => {
+    latestScoreRef.current = me.finished ? me.roundScore : 0;
+    latestProgressRef.current = 0;
+    latestLinesRef.current = undefined;
+    hasPendingProgressRef.current = false;
+    lastProgressSentAt.current = 0;
+  }, [round.index, round.startAt, me.finished, me.roundScore]);
 
   useEffect(() => {
     setLocalFinished(me.finished);
@@ -299,7 +308,11 @@ export function GameStage({
 
       const now = Date.now();
       // Bảo đảm >= 380ms giữa các lần gửi để không bị server bỏ qua (minProgressMs=300)
-      if (now - lastProgressSentAt.current < 380) return;
+      if (now - lastProgressSentAt.current < 380) {
+        hasPendingProgressRef.current = true;
+        return;
+      }
+      hasPendingProgressRef.current = false;
       lastProgressSentAt.current = now;
       socketClient.socket?.emit('player:progress', {
         score,
@@ -310,12 +323,13 @@ export function GameStage({
     [me.participating],
   );
 
-  // Gửi nhịp tim progress mỗi 800ms nếu có điểm mới chưa gửi
+  // Gửi nốt progress bị throttle (kể cả khi score = 0 nhưng progress > 0)
   useEffect(() => {
     if (!me.participating || localFinished) return;
     const id = setInterval(() => {
       const now = Date.now();
-      if (now - lastProgressSentAt.current >= 800 && latestScoreRef.current > 0) {
+      if (hasPendingProgressRef.current && now - lastProgressSentAt.current >= 400) {
+        hasPendingProgressRef.current = false;
         lastProgressSentAt.current = now;
         socketClient.socket?.emit('player:progress', {
           score: latestScoreRef.current,
@@ -323,7 +337,7 @@ export function GameStage({
           ...(latestLinesRef.current !== undefined ? { lines: latestLinesRef.current } : {}),
         });
       }
-    }, 800);
+    }, 450);
     return () => clearInterval(id);
   }, [me.participating, localFinished]);
 
@@ -435,10 +449,10 @@ export function GameStage({
 
       {/* Main Focused 2-column Layout: Rộng tối đa khung game (9/12), thông tin phụ gọn bên phải (3/12) */}
       <div className="grid lg:grid-cols-12 gap-3 sm:gap-4 items-start">
-        <div className="lg:col-span-9">
+        <div className="lg:col-span-9 min-w-0">
           <div className="glass-card rounded-2xl sm:rounded-3xl overflow-hidden relative min-h-[380px] sm:min-h-[500px] game-surface">
             {me.participating ? (
-              <div ref={boardCaptureRef} className="w-full h-full">
+              <div ref={boardCaptureRef} className="w-full min-w-0 h-full">
                 {renderGame()}
               </div>
             ) : (

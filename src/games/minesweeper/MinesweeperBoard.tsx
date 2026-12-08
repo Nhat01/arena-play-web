@@ -1,4 +1,5 @@
 import { Bomb, Flag } from 'lucide-react';
+import { getMinesweeperBoardSizing } from './layout';
 
 const NUM_COLORS: Record<number, string> = {
   1: 'text-sky-400',
@@ -14,6 +15,7 @@ const NUM_COLORS: Record<number, string> = {
 interface MinesweeperBoardProps {
   rows: number;
   cols: number;
+  zoomed?: boolean;
   mineGrid: boolean[][];
   adjGrid: number[][];
   revealed: boolean[][];
@@ -36,6 +38,7 @@ interface MinesweeperBoardProps {
 export function MinesweeperBoard({
   rows,
   cols,
+  zoomed = false,
   mineGrid,
   adjGrid,
   revealed,
@@ -53,17 +56,22 @@ export function MinesweeperBoard({
   onCellClick,
   onToggleFlag,
 }: MinesweeperBoardProps) {
+  const { isDense, minWidthPx } = getMinesweeperBoardSizing(cols, zoomed);
+
   return (
     <div
-      className={`w-full max-w-[540px] overflow-x-auto rounded-2xl bg-slate-950/90 border border-slate-800 p-1.5 sm:p-2.5 shadow-2xl ${
-        exploded ? 'animate-shake border-rose-500/50' : ''
-      }`}
+      className={`w-full max-w-[540px] ${
+        minWidthPx ? 'overflow-x-auto' : 'overflow-x-hidden'
+      } rounded-2xl bg-slate-950/90 border border-slate-800 ${
+        isDense ? 'p-1 sm:p-2.5' : 'p-1.5 sm:p-2.5'
+      } shadow-2xl ${exploded ? 'animate-shake border-rose-500/50' : ''}`}
     >
       <div
-        className="grid gap-[2px] sm:gap-[3px] mx-auto"
+        data-testid="minesweeper-board-grid"
+        className={`grid mx-auto ${isDense && !zoomed ? 'gap-[1.5px] sm:gap-[3px]' : 'gap-[2px] sm:gap-[3px]'}`}
         style={{
           gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          minWidth: cols > 10 ? `${cols * 31}px` : undefined,
+          minWidth: minWidthPx ? `${minWidthPx}px` : undefined,
         }}
       >
         {Array.from({ length: rows }, (_, r) =>
@@ -107,7 +115,11 @@ export function MinesweeperBoard({
                   e.preventDefault();
                   onToggleFlag(r, c);
                 }}
-                className={`relative aspect-square rounded-[5px] sm:rounded-md font-mono font-extrabold text-xs sm:text-sm flex items-center justify-center touch-manipulation transition-colors ${
+                className={`relative aspect-square font-mono font-extrabold flex items-center justify-center touch-manipulation transition-colors ${
+                  isDense && !zoomed
+                    ? 'rounded-[4px] sm:rounded-md text-[11px] sm:text-sm'
+                    : 'rounded-[5px] sm:rounded-md text-xs sm:text-sm'
+                } ${
                   isBoom
                     ? 'bg-rose-600 text-white shadow-[0_0_18px_rgba(244,63,94,0.85)] z-10'
                     : showMineAfterBoom
@@ -129,7 +141,7 @@ export function MinesweeperBoard({
                 )}
 
                 {showMineAfterBoom ? (
-                  <Bomb className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-pop" />
+                  <Bomb className={`${isDense && !zoomed ? 'w-3 h-3 sm:w-4 sm:h-4' : 'w-3.5 h-3.5 sm:w-4 sm:h-4'} animate-pop`} />
                 ) : isOpen ? (
                   adj > 0 ? (
                     <span
@@ -155,7 +167,7 @@ export function MinesweeperBoard({
                     )
                   )
                 ) : isFlag ? (
-                  <Flag className="w-3.5 h-3.5 text-rose-400 fill-rose-400/25 animate-ball-spawn" />
+                  <Flag className={`${isDense && !zoomed ? 'w-3 h-3 sm:w-3.5 sm:h-3.5' : 'w-3.5 h-3.5'} text-rose-400 fill-rose-400/25 animate-ball-spawn`} />
                 ) : null}
               </button>
             );

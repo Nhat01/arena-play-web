@@ -300,4 +300,57 @@ export function computePourGeometry(
   return { dx, dy, tiltDeg, sx, sy, ex, ey };
 }
 
+export interface WaterSortGridLayout {
+  colsClass: string;
+  mobileCols: number;
+  isDense: boolean;
+  isUltraDense: boolean;
+}
+
+/**
+ * Chọn số cột và mật độ hiển thị theo tổng số ống để trên mobile (390px)
+ * toàn bộ ống kể cả mức Cực khó (14-15 ống) nằm gọn trong 2 hàng, không phải scroll.
+ */
+export function getWaterSortGridLayout(totalTubes: number): WaterSortGridLayout {
+  if (totalTubes <= 5) {
+    return {
+      colsClass: 'grid-cols-4 sm:grid-cols-5',
+      mobileCols: 4,
+      isDense: false,
+      isUltraDense: false,
+    };
+  }
+  if (totalTubes <= 8) {
+    return {
+      colsClass: 'grid-cols-4 sm:grid-cols-4 md:grid-cols-8',
+      mobileCols: 4,
+      isDense: false,
+      isUltraDense: false,
+    };
+  }
+  if (totalTubes <= 10) {
+    return {
+      colsClass: 'grid-cols-5 sm:grid-cols-5',
+      mobileCols: 5,
+      isDense: false,
+      isUltraDense: false,
+    };
+  }
+  if (totalTubes <= 12) {
+    return {
+      colsClass: 'grid-cols-6 sm:grid-cols-6',
+      mobileCols: 6,
+      isDense: true,
+      isUltraDense: false,
+    };
+  }
+  return {
+    colsClass: 'grid-cols-7 sm:grid-cols-7',
+    mobileCols: 7,
+    isDense: true,
+    isUltraDense: true,
+  };
+}
+
+
 

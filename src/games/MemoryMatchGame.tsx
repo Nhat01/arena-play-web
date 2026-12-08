@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { createRng } from '../shared/rng';
 import { CARD_ICONS } from './memorymatch/icons';
-import { GAP, HEIGHT_FACTOR, layoutFor } from './memorymatch/layout';
+import { computeMemoryAvailableHeight, GAP, layoutFor } from './memorymatch/layout';
 import { MemoryCard } from './memorymatch/MemoryCard';
 import { MemoryHud } from './memorymatch/MemoryHud';
 import { MemoryMatchStyles } from './memorymatch/MemoryMatchStyles';
@@ -24,8 +24,8 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
           el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0),
         );
       }
-      // làm tròn chiều cao theo bậc 40px để thanh địa chỉ trình duyệt co/giãn không làm lưới nhảy liên tục
-      const h = Math.max(360, Math.round((window.innerHeight * HEIGHT_FACTOR - 220) / 40) * 40);
+      // làm tròn chiều cao theo bậc 20px để vừa trọn khung nhìn mobile không cần cuộn
+      const h = computeMemoryAvailableHeight(window.innerHeight);
       setAvail((prev) => (Math.abs(prev.w - w) < 2 && prev.h === h ? prev : { w, h }));
     };
     update();
@@ -163,11 +163,11 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
     <div
       ref={wrapRef}
       data-testid="memorymatch-game"
-      className="w-full flex flex-col items-center gap-3.5 p-2 sm:p-5 select-none"
+      className="w-full flex flex-col items-center gap-2 sm:gap-3.5 p-1.5 sm:p-5 select-none"
     >
       <MemoryMatchStyles />
 
-      <div className="w-full flex flex-col items-center gap-3.5" style={{ maxWidth: Math.max(boardWidth, 300) }}>
+      <div className="w-full flex flex-col items-center gap-2 sm:gap-3.5" style={{ maxWidth: Math.max(boardWidth, 300) }}>
         <MemoryHud
           matchedPairs={matchedPairs}
           pairs={pairs}
@@ -180,6 +180,7 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
 
         {/* Bảng thẻ: hình chữ nhật cols × rows */}
         <div
+          data-testid="memorymatch-board"
           className="grid w-full"
           style={{
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
@@ -205,9 +206,14 @@ export function MemoryMatchGame({ config, disabled, onScoreChange, onFinish }: M
           ))}
         </div>
 
-        <p className="text-[11px] text-slate-400 text-center max-w-md">
-          Lật 2 thẻ mỗi lượt. Ghép đúng cặp hình giống nhau để ghi điểm; ghép hết toàn bộ cặp để hoàn thành.
-          {!full && ' (Số cặp này không tạo được hình chữ nhật đầy đủ nên hàng cuối bị thiếu thẻ.)'}
+        <p className="text-[11px] text-slate-400 text-center max-w-md leading-tight">
+          <span className="sm:hidden">
+            Lật 2 thẻ giống nhau để ghép cặp{!full ? ' (hàng cuối khuyết thẻ)' : ''}
+          </span>
+          <span className="hidden sm:inline">
+            Lật 2 thẻ mỗi lượt. Ghép đúng cặp hình giống nhau để ghi điểm; ghép hết toàn bộ cặp để hoàn thành.
+            {!full && ' (Số cặp này không tạo được hình chữ nhật đầy đủ nên hàng cuối bị thiếu thẻ.)'}
+          </span>
         </p>
 
         {done && (

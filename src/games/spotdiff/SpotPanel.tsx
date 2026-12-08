@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent, type RefObject } from 'react';
+import { useRef, type CSSProperties, type PointerEvent, type RefObject } from 'react';
 import { motion } from 'motion/react';
 import type { DataLevelEntry, WrongPing } from './types';
 
@@ -28,15 +28,26 @@ export function SpotPanel({
   const vh = current.height || 896;
   const imgSrc = `/spotdiff/${modified ? current.image_b : current.image_a}`;
   const downPosRef = useRef<{ x: number; y: number } | null>(null);
+  const mobileMaxWidthExpr = `min(100%, calc((100dvh - 205px) * ${(vw / (vh * 2)).toFixed(4)}))`;
 
   return (
     <div
-      className={`relative rounded-xl sm:rounded-2xl overflow-hidden border-2 bg-slate-950 shadow-2xl transition-colors duration-150 ${
+      data-testid={modified ? 'spotdiff-panel-b' : 'spotdiff-panel-a'}
+      style={{ '--spot-mobile-w': mobileMaxWidthExpr } as CSSProperties}
+      className={`relative w-[var(--spot-mobile-w)] md:w-full mx-auto rounded-xl sm:rounded-2xl overflow-hidden border-2 bg-slate-950 shadow-2xl transition-colors duration-150 ${
         wrongPing ? 'border-rose-500/80 shadow-[0_0_24px_rgba(244,63,94,0.3)]' : 'border-slate-700/80'
       }`}
     >
-      <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 px-2 py-0.5 rounded-md bg-slate-950/85 border border-slate-700/80 text-[10px] sm:text-[11px] font-bold text-slate-200 pointer-events-none">
-        {modified ? 'Ảnh B (Khác biệt)' : 'Ảnh A (Bản gốc)'}
+      <div className="absolute top-1 left-1 sm:top-2 sm:left-2 z-20 px-1.5 sm:px-2 py-0.5 rounded-md bg-slate-950/85 border border-slate-700/80 text-[10px] sm:text-[11px] font-bold text-slate-200 pointer-events-none">
+        {modified ? (
+          <>
+            Ảnh B <span className="hidden sm:inline">(Khác biệt)</span>
+          </>
+        ) : (
+          <>
+            Ảnh A <span className="hidden sm:inline">(Bản gốc)</span>
+          </>
+        )}
       </div>
 
       <div

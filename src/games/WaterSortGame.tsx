@@ -7,6 +7,7 @@ import {
   computeWaterSortMetrics,
   findWaterSortHint,
   generateInitialTubes,
+  getWaterSortGridLayout,
   isSolvedTube,
 } from './watersort/logic';
 import { getLiquidColor } from './watersort/palette';
@@ -16,14 +17,6 @@ import type { PourAnim, Tube, WaterSortGameProps } from './watersort/types';
 
 // Đổi thành true nếu muốn hiện lại nút Gợi ý để test, false để ẩn đi
 const SHOW_HINT_BUTTON = false;
-
-function getGridColumnsClass(totalTubes: number): string {
-  if (totalTubes <= 5) return 'grid-cols-4 sm:grid-cols-5';
-  if (totalTubes <= 8) return 'grid-cols-4 sm:grid-cols-4 md:grid-cols-8';
-  if (totalTubes <= 10) return 'grid-cols-5 sm:grid-cols-5';
-  if (totalTubes <= 12) return 'grid-cols-4 sm:grid-cols-6';
-  return 'grid-cols-4 sm:grid-cols-5 md:grid-cols-7';
-}
 
 export function WaterSortGame({
   config,
@@ -313,19 +306,22 @@ export function WaterSortGame({
   const streamSpec = pourAnim ? getLiquidColor(pourAnim.colorId) : null;
   const pct = Math.round(visualProgress * 100);
   const segmentHeightPct = 100 / tubeCapacity;
+  const { colsClass, isDense, isUltraDense } = getWaterSortGridLayout(tubes.length);
 
   return (
     <div
       data-testid="watersort-game"
-      className="w-full max-w-[840px] mx-auto px-2 sm:px-6 py-3 sm:py-5 select-none animate-pop"
+      className={`w-full max-w-[840px] mx-auto select-none animate-pop ${
+        isDense ? 'px-1.5 sm:px-6 py-2.5 sm:py-5' : 'px-2 sm:px-6 py-3 sm:py-5'
+      }`}
     >
       <section
         aria-label="Trò chơi Rót Nước"
-        className="w-full space-y-4 relative"
+        className={`w-full relative ${isDense ? 'space-y-2.5 sm:space-y-4' : 'space-y-4'}`}
       >
 
         {/* Compact Unboxed Top HUD */}
-        <header className="relative space-y-2.5 pb-3 border-b border-white/10">
+        <header className={`relative border-b border-white/10 ${isDense ? 'space-y-2 pb-2 sm:pb-3' : 'space-y-2.5 pb-3'}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
               <span className="font-semibold text-slate-400">
@@ -424,7 +420,16 @@ export function WaterSortGame({
         </div>
 
         {/* Tubes Arena Board */}
-        <div ref={boardRef} className="relative pt-9 pb-3 px-1 sm:px-4">
+        <div
+          ref={boardRef}
+          className={`relative ${
+            isUltraDense
+              ? 'pt-6 sm:pt-9 pb-2 sm:pb-3 px-0.5 sm:px-4'
+              : isDense
+                ? 'pt-7 sm:pt-9 pb-2 sm:pb-3 px-1 sm:px-4'
+                : 'pt-9 pb-3 px-1 sm:px-4'
+          }`}
+        >
           {/* Continuous Glossy SVG Pour Stream */}
           {pourAnim && pourAnim.stage === 'pour' && streamSpec && (
             <svg
@@ -489,7 +494,14 @@ export function WaterSortGame({
           )}
 
           <div
-            className={`grid ${getGridColumnsClass(tubes.length)} gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-11 justify-items-center`}
+            data-testid="watersort-grid"
+            className={`grid ${colsClass} justify-items-center ${
+              isUltraDense
+                ? 'gap-x-1 gap-y-5 sm:gap-x-5 sm:gap-y-11'
+                : isDense
+                  ? 'gap-x-2 gap-y-6 sm:gap-x-5 sm:gap-y-11'
+                  : 'gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-11'
+            }`}
           >
             {tubes.map((baseTube, idx) => {
               const isSelected = selectedIdx === idx && !pourAnim;
@@ -519,7 +531,9 @@ export function WaterSortGame({
                   ? 'translate(0px, 0px) rotate(0deg)'
                   : `translate(${pourAnim.dx}px, ${pourAnim.dy}px) rotate(${pourAnim.tiltDeg}deg)`
                 : isSelected
-                  ? 'translateY(-14px) scale(1.04)'
+                  ? isUltraDense
+                    ? 'translateY(-10px) scale(1.04)'
+                    : 'translateY(-14px) scale(1.04)'
                   : 'translateY(0px) rotate(0deg)';
 
               const tubeGlowStyle =
@@ -532,16 +546,18 @@ export function WaterSortGame({
               return (
                 <div
                   key={idx}
-                  className={`relative flex flex-col items-center gap-2 ${
-                    isPourSrc ? 'z-20' : 'z-10'
-                  }`}
+                  className={`relative flex flex-col items-center ${
+                    isDense ? 'gap-1 sm:gap-2' : 'gap-2'
+                  } ${isPourSrc ? 'z-20' : 'z-10'}`}
                 >
                   {isSolved && (
                     <span
                       aria-label={`Ống ${idx + 1} đã hoàn thành`}
-                      className="absolute -top-6 z-30 w-5 h-5 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center shadow-[0_0_12px_rgba(52,211,153,0.75)] animate-pop"
+                      className={`absolute z-30 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center shadow-[0_0_12px_rgba(52,211,153,0.75)] animate-pop ${
+                        isUltraDense ? '-top-5 sm:-top-6 w-4 h-4 sm:w-5 sm:h-5' : '-top-6 w-5 h-5'
+                      }`}
                     >
-                      <Check className="w-3 h-3" strokeWidth={3} />
+                      <Check className={isUltraDense ? 'w-2.5 h-2.5 sm:w-3 sm:h-3' : 'w-3 h-3'} strokeWidth={3} />
                     </span>
                   )}
 
@@ -567,7 +583,13 @@ export function WaterSortGame({
                         'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 200ms ease',
                       ...tubeGlowStyle,
                     }}
-                    className={`group relative w-[56px] sm:w-[66px] h-[156px] sm:h-[180px] rounded-b-[28px] rounded-t-lg border-2 flex flex-col-reverse overflow-visible cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                    className={`group relative border-2 flex flex-col-reverse overflow-visible touch-manipulation cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                      isUltraDense
+                        ? 'w-[42px] sm:w-[64px] h-[122px] sm:h-[176px] rounded-b-[20px] sm:rounded-b-[28px] rounded-t-md sm:rounded-t-lg'
+                        : isDense
+                          ? 'w-[48px] sm:w-[64px] h-[134px] sm:h-[178px] rounded-b-[22px] sm:rounded-b-[28px] rounded-t-md sm:rounded-t-lg'
+                          : 'w-[56px] sm:w-[66px] h-[156px] sm:h-[180px] rounded-b-[28px] rounded-t-lg'
+                    } ${
                       shakeIdx === idx ? 'animate-tube-shake border-rose-400/80' : ''
                     } ${
                       isSelected || (isPourSrc && !isReturning)
@@ -598,7 +620,15 @@ export function WaterSortGame({
                     />
 
                     {/* Inner Clipped Glass Chamber */}
-                    <span className="relative w-full h-full rounded-b-[26px] rounded-t-[6px] overflow-hidden flex flex-col-reverse p-[2px]">
+                    <span
+                      className={`relative w-full h-full overflow-hidden flex flex-col-reverse p-[2px] ${
+                        isUltraDense
+                          ? 'rounded-b-[18px] sm:rounded-b-[26px] rounded-t-[4px] sm:rounded-t-[6px]'
+                          : isDense
+                            ? 'rounded-b-[20px] sm:rounded-b-[26px] rounded-t-[4px] sm:rounded-t-[6px]'
+                            : 'rounded-b-[26px] rounded-t-[6px]'
+                      }`}
+                    >
                       {/* Left Glass Specular Highlight */}
                       <span
                         aria-hidden="true"
@@ -635,7 +665,13 @@ export function WaterSortGame({
                               forcedColorAdjust: 'none',
                             }}
                             className={`relative w-full overflow-hidden border-black/40 ${
-                              isBottom ? 'rounded-b-[23px]' : ''
+                              isBottom
+                                ? isUltraDense
+                                  ? 'rounded-b-[15px] sm:rounded-b-[23px]'
+                                  : isDense
+                                    ? 'rounded-b-[17px] sm:rounded-b-[23px]'
+                                    : 'rounded-b-[23px]'
+                                : ''
                             }`}
                           >
                             {isTopLayer && !collapsed && (

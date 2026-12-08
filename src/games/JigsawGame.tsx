@@ -99,7 +99,7 @@ export function JigsawGame({ config, startAt, disabled, onScoreChange, onFinish 
   const draggingSet = useMemo(() => new Set(dragState?.moved ? dragState.pieceIds : []), [dragState]);
 
   return (
-    <div data-testid="jigsaw-game" className="flex flex-col items-center gap-3.5 p-2.5 sm:p-4 select-none w-full">
+    <div data-testid="jigsaw-game" className="flex flex-col items-center gap-2.5 sm:gap-3.5 p-2 sm:p-4 select-none w-full min-w-0">
       <JigsawBoard
         frameRef={frameRef}
         cols={cols}

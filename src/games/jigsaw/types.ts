@@ -46,4 +46,6 @@ export interface DragState {
   grabOffsetY: number;
   cellPx: number;
   moved: boolean;
+  pointerType?: string;
+  fromVerticalDrawer?: boolean;
 }

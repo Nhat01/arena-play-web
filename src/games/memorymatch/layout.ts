@@ -6,10 +6,15 @@ export const GAP = 6; // khoảng cách giữa các thẻ (px)
 export const MAX_CELL = 160; // thẻ không to quá mức này (px)
 export const MAX_LINE = 16; // số cột / số hàng tối đa khi chọn lưới
 /**
- * Cho phép bảng cao tới HEIGHT_FACTOR × chiều cao màn hình (trang sẽ cuộn nhẹ) để thẻ to hơn.
- * Đặt = 1 nếu muốn luôn vừa khít màn hình (thẻ nhỏ hơn); 1.25 là mức cân bằng.
+ * Giữ bảng thẻ vừa trọn chiều cao màn hình hiện có (không ép cuộn trang ở độ khó cao).
  */
-export const HEIGHT_FACTOR = 1.25;
+export const HEIGHT_FACTOR = 1;
+
+/** Tính chiều cao khả dụng cho lưới thẻ sau khi trừ thanh tiêu đề, HUD và chú thích. */
+export function computeMemoryAvailableHeight(innerHeight: number): number {
+  const raw = Math.round((innerHeight * HEIGHT_FACTOR - 235) / 20) * 20;
+  return Math.max(280, raw);
+}
 
 /** Cạnh ô vuông lớn nhất để lưới cols × rows vừa khung w × h. */
 export function fitCell(cols: number, rows: number, w: number, h: number): number {
