@@ -69,6 +69,7 @@ export interface RoundStats {
 }
 
 export interface LeaderboardEntry {
+  id?: string;
   rank: number;
   name: string;
   score: number;
@@ -76,6 +77,14 @@ export interface LeaderboardEntry {
   finished: boolean;
   timeMs?: number | null;
   status: PlayerRoundStatus;
+}
+
+export interface SpectatorFrame {
+  playerId: string;
+  name: string;
+  image: string | ArrayBuffer;
+  mime?: string;
+  ts: number;
 }
 
 export interface RoundLeaderboard {
@@ -99,6 +108,9 @@ export interface MeRealtime {
   status: PlayerRoundStatus;
   quota: number | null;
   inQuota: boolean | null;
+  canWatchLive?: boolean;
+  canStreamLive?: boolean;
+  liveEnabled?: boolean;
 }
 
 export interface MeView {
@@ -115,6 +127,9 @@ export interface MeView {
   rank: number | null;
   avatarUrl?: string | null;
   connected?: boolean;
+  canWatchLive?: boolean;
+  canStreamLive?: boolean;
+  liveEnabled?: boolean;
 }
 
 export interface LobbyPlayer {

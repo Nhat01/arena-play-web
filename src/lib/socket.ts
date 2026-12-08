@@ -154,6 +154,7 @@ class SocketClient {
   socket: Socket | null = null;
   currentUrl: string | null = null;
   clockOffsetMs = 0;
+  spectateDemandWatchers = 0;
 
   connect(url = getServerUrl()): Socket {
     if (this.socket) {
@@ -161,18 +162,34 @@ class SocketClient {
       this.socket.disconnect();
     }
     this.currentUrl = url;
-    this.socket = io(url, {
+    this.spectateDemandWatchers = 0;
+    const sock = io(url, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
       reconnection: true,
       reconnectionDelay: 800,
       reconnectionDelayMax: 4000,
     });
+    sock.on('spectate:demand', (payload: { active?: boolean; watchers?: number }) => {
+      this.spectateDemandWatchers = payload?.active
+        ? Math.max(1, Number(payload.watchers) || 1)
+        : 0;
+    });
+    sock.on('round:phase', (payload: { phase?: string }) => {
+      if (payload?.phase !== 'playing') {
+        this.spectateDemandWatchers = 0;
+      }
+    });
+    sock.on('disconnect', () => {
+      this.spectateDemandWatchers = 0;
+    });
+    this.socket = sock;
     return this.socket;
   }
 
   reconnectWithNewUrl(url: string): Socket {
     setServerUrl(url);
+    this.spectateDemandWatchers = 0;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;

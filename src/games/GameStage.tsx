@@ -18,6 +18,171 @@ interface Props {
   onFinishedLocal: () => void;
 }
 
+const assetDataUrlCache = new Map<string, Promise<string | false>>();
+let screenshotModule: Promise<typeof import('modern-screenshot')> | null = null;
+const loadScreenshot = () => (screenshotModule ??= import('modern-screenshot'));
+
+const MAX_FRAME_BYTES = 60 * 1024;
+
+function canvasToFrame(
+  canvas: HTMLCanvasElement,
+  quality: number,
+): Promise<{ buffer: ArrayBuffer; size: number } | null> {
+  return new Promise((resolve) => {
+    const fromBlob = (blob: Blob | null) => {
+      if (!blob) {
+        resolve(null);
+        return;
+      }
+      blob
+        .arrayBuffer()
+        .then((buffer) => resolve({ buffer, size: buffer.byteLength }))
+        .catch(() => resolve(null));
+    };
+    canvas.toBlob((blob) => {
+      // WebP nho hon JPEG dang ke; neu trinh duyet khong ho tro thi quay ve JPEG.
+      if (blob && blob.type === 'image/webp') {
+        fromBlob(blob);
+        return;
+      }
+      canvas.toBlob(fromBlob, 'image/jpeg', quality);
+    }, 'image/webp', quality);
+  });
+}
+
+async function encodeFrame(canvas: HTMLCanvasElement) {
+  let frame = await canvasToFrame(canvas, 0.62);
+  if (frame && frame.size > 42_000) frame = await canvasToFrame(canvas, 0.45);
+  if (frame && frame.size > 52_000) frame = await canvasToFrame(canvas, 0.32);
+  return frame && frame.size <= MAX_FRAME_BYTES ? frame : null;
+}
+
+function frameHash(buffer: ArrayBuffer): number {
+  const bytes = new Uint8Array(buffer);
+  let hash = 2166136261;
+  for (let i = 0; i < bytes.length; i += 1) {
+    hash ^= bytes[i];
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+const CAPTURE_STYLE_PROPERTIES = [
+  'box-sizing',
+  'display',
+  'position',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'z-index',
+  'width',
+  'height',
+  'min-width',
+  'min-height',
+  'max-width',
+  'max-height',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'overflow',
+  'overflow-x',
+  'overflow-y',
+  'flex-direction',
+  'flex-wrap',
+  'flex-grow',
+  'flex-shrink',
+  'flex-basis',
+  'align-items',
+  'justify-content',
+  'gap',
+  'row-gap',
+  'column-gap',
+  'grid-template-columns',
+  'grid-template-rows',
+  'grid-column',
+  'grid-row',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'border-top-style',
+  'border-right-style',
+  'border-bottom-style',
+  'border-left-style',
+  'border-top-color',
+  'border-right-color',
+  'border-bottom-color',
+  'border-left-color',
+  'border-radius',
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+  'background-color',
+  'background-image',
+  'background-size',
+  'background-position',
+  'color',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'line-height',
+  'text-align',
+  'white-space',
+  'letter-spacing',
+  'aspect-ratio',
+  'place-items',
+  'justify-items',
+  'align-content',
+  'align-self',
+  'justify-self',
+  'opacity',
+  'visibility',
+  'transform',
+  'object-fit',
+  'fill',
+  'stroke',
+  'stroke-width',
+  'clip-path',
+];
+
+function fetchCachedGameAsset(url: string): Promise<string | false> {
+  if (!url || url.startsWith('data:') || url.startsWith('blob:')) {
+    return Promise.resolve(false);
+  }
+  const existing = assetDataUrlCache.get(url);
+  if (existing) return existing;
+
+  const task = (async (): Promise<string | false> => {
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.origin !== window.location.origin) {
+        return false;
+      }
+      const res = await fetch(parsed.href, { cache: 'force-cache' });
+      if (!res.ok) return false;
+      const blob = await res.blob();
+      return await new Promise<string | false>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : false);
+        reader.onerror = () => resolve(false);
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return false;
+    }
+  })();
+
+  assetDataUrlCache.set(url, task);
+  return task;
+}
+
 export function GameStage({
   round,
   roundIndex,
@@ -30,18 +195,99 @@ export function GameStage({
   const [localFinished, setLocalFinished] = useState(me.finished);
   const [submittedScore, setSubmittedScore] = useState<number | null>(me.finished ? me.roundScore : null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [watcherCount, setWatcherCount] = useState(() => socketClient.spectateDemandWatchers);
 
   const lastProgressSentAt = useRef(0);
   const latestScoreRef = useRef(0);
   const latestProgressRef = useRef(0);
   const latestLinesRef = useRef<number | undefined>(undefined);
   const finishedRef = useRef(me.finished);
+  const boardCaptureRef = useRef<HTMLDivElement>(null);
+  const capturingFrameRef = useRef(false);
+  const lastFrameHashRef = useRef(0);
+  const lastFrameSizeRef = useRef(0);
 
   useEffect(() => {
     setLocalFinished(me.finished);
     finishedRef.current = me.finished;
     if (me.finished) setSubmittedScore(me.roundScore);
   }, [me.finished, me.roundScore, round.index]);
+
+  // Nhan yeu cau stream man hinh khi co khan gia dang theo doi minh
+  useEffect(() => {
+    if (me.canStreamLive !== true) return;
+    setWatcherCount(socketClient.spectateDemandWatchers);
+    const socket = socketClient.socket;
+    if (!socket) return;
+    const onDemand = (payload: { active?: boolean; watchers?: number }) => {
+      setWatcherCount(payload?.active ? Math.max(1, Number(payload.watchers) || 1) : 0);
+    };
+    socket.on('spectate:demand', onDemand);
+    return () => {
+      socket.off('spectate:demand', onDemand);
+    };
+  }, [round.index, me.canStreamLive]);
+
+  // Chi chup & gui man hinh khi co khan gia. Toi uu bang thong:
+  // - chi gui khi khung hinh thay doi (game dung yen thi khong ton gi)
+  // - WebP + frame nhi phan (khong base64), giam do phan giai/chat luong theo so nguoi xem
+  // - FPS thap (khoang 1 hinh/giay) va tam dung khi tab bi an
+  useEffect(() => {
+    if (me.canStreamLive !== true || !me.participating || localFinished || watcherCount <= 0) return;
+    let cancelled = false;
+    // Cang nhieu khan gia cang giam nhe de tiet kiem bang thong server.
+    const intervalMs = watcherCount >= 8 ? 1800 : watcherCount >= 3 ? 1300 : 1000;
+    const scale = watcherCount >= 8 ? 0.4 : watcherCount >= 3 ? 0.46 : 0.55;
+    lastFrameHashRef.current = 0;
+    lastFrameSizeRef.current = 0;
+
+    const captureAndSend = async () => {
+      if (cancelled || finishedRef.current || capturingFrameRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const el = boardCaptureRef.current;
+      if (!el) return;
+      capturingFrameRef.current = true;
+      try {
+        const { domToCanvas } = await loadScreenshot();
+        const canvas = await domToCanvas(el, {
+          scale,
+          backgroundColor: '#0b101c',
+          font: false,
+          fetchFn: fetchCachedGameAsset,
+          includeStyleProperties: CAPTURE_STYLE_PROPERTIES,
+          features: {
+            fixSvgXmlDecode: false,
+            copyScrollbar: false,
+          },
+          timeout: 2500,
+        });
+        const frame = await encodeFrame(canvas);
+        if (!frame) return;
+        const hash = frameHash(frame.buffer);
+        if (hash === lastFrameHashRef.current && frame.size === lastFrameSizeRef.current) {
+          return;
+        }
+        if (cancelled || finishedRef.current) return;
+        lastFrameHashRef.current = hash;
+        lastFrameSizeRef.current = frame.size;
+        socketClient.socket?.emit('player:frame', { image: frame.buffer, ts: Date.now() });
+      } catch {
+        // Bo qua neu frame dang render do hoac trinh duyet tam ban
+      } finally {
+        capturingFrameRef.current = false;
+      }
+    };
+
+    void captureAndSend();
+    const id = setInterval(() => {
+      void captureAndSend();
+    }, intervalMs);
+
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [me.canStreamLive, me.participating, localFinished, watcherCount, round.index]);
 
   const sendProgress = useCallback(
     (score: number, progress: number, extra?: { lines?: number }) => {
@@ -179,7 +425,13 @@ export function GameStage({
       <div className="grid lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         <div className="lg:col-span-9">
           <div className="glass-card rounded-2xl sm:rounded-3xl overflow-hidden relative min-h-[380px] sm:min-h-[500px] game-surface">
-            {renderGame()}
+            {me.participating ? (
+              <div ref={boardCaptureRef} className="w-full h-full">
+                {renderGame()}
+              </div>
+            ) : (
+              renderGame()
+            )}
 
             {/* Submitted Overlay */}
             {localFinished && me.participating && (

@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   Clock,
   Eye,
+  MonitorPlay,
+  Radio,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -12,7 +15,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { MeView, PublicRound, RoundLeaderboard } from '../types/game';
+import type { LeaderboardEntry, MeView, PublicRound, RoundLeaderboard, SpectatorFrame } from '../types/game';
+import { socketClient } from '../lib/socket';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerStatusBadge } from './StatusBadge';
 import { formatDurationCompact } from './ServerClock';
@@ -25,39 +29,209 @@ interface Props {
 
 type SpectatorFilter = 'all' | 'playing' | 'done';
 
+const FRAME_STALE_MS = 9000;
+const ROSTER_REFRESH_MS = 20000;
+
 /** Chế độ khán giả: người đã bị loại (hoặc vào giữa giải) theo dõi các thí sinh còn lại. */
 export function SpectatorView({ round, me, leaderboard }: Props) {
   const top = leaderboard?.top ?? [];
   const stats = leaderboard?.stats;
-  const [watchedName, setWatchedName] = useState<string | null>(null);
+  const [roster, setRoster] = useState<LeaderboardEntry[] | null>(null);
+  const [watchedKey, setWatchedKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<SpectatorFilter>('all');
+  const [liveScreenEnabled, setLiveScreenEnabled] = useState(true);
+  const [liveFrameUrl, setLiveFrameUrl] = useState<string | null>(null);
+  const [frameStale, setFrameStale] = useState(false);
+  const [frameSeq, setFrameSeq] = useState(0);
+  const [connectSeq, setConnectSeq] = useState(0);
+  // Màn hình trực tiếp chỉ dành cho admin (máy chiếu); học sinh bị loại xem bảng điểm.
+  const [liveDenied, setLiveDenied] = useState(false);
+  // Tạm tắt toàn bộ live: server gửi liveEnabled=false và canWatchLive=false.
+  const liveFeatureEnabled = me.liveEnabled === true;
+  const canWatchLive = liveFeatureEnabled && me.canWatchLive === true;
+  const liveAllowed = canWatchLive && !liveDenied;
+
+  // `top` chỉ có Top N nhưng cập nhật điểm rất nhanh; roster đầy đủ để chọn mọi thí sinh.
+  const rows = useMemo(() => {
+    if (!roster?.length) return top;
+    const topByKey = new Map(top.map((row) => [row.id ?? row.name, row]));
+    const seen = new Set<string>();
+    const merged = roster.map((row) => {
+      const key = row.id ?? row.name;
+      seen.add(key);
+      return topByKey.get(key) ?? row;
+    });
+    for (const row of top) {
+      const key = row.id ?? row.name;
+      if (!seen.has(key)) merged.push(row);
+    }
+    return merged;
+  }, [top, roster]);
 
   const watchedIndex = useMemo(() => {
-    if (!top.length) return -1;
-    if (!watchedName) return 0;
-    const idx = top.findIndex((row) => row.name === watchedName);
+    if (!rows.length) return -1;
+    if (!watchedKey) return 0;
+    const idx = rows.findIndex((row) => (row.id ?? row.name) === watchedKey);
     return idx >= 0 ? idx : 0;
-  }, [top, watchedName]);
+  }, [rows, watchedKey]);
 
-  const watched = watchedIndex >= 0 ? top[watchedIndex] ?? null : null;
-  const isPinned = !!watchedName && top.some((row) => row.name === watchedName);
+  const watched = watchedIndex >= 0 ? rows[watchedIndex] ?? null : null;
+  const watchedId = watched?.id ?? null;
+  const watchedFinished = !!watched?.finished;
+  const watchedKeyResolved = watched ? (watched.id ?? watched.name) : null;
+  const isPinned =
+    !!watchedKey && rows.some((row) => (row.id ?? row.name) === watchedKey);
 
-  const filteredTop = useMemo(() => {
+  const watchedIdRef = useRef<string | null>(null);
+  watchedIdRef.current = watchedId;
+  const frameUrlRef = useRef<string | null>(null);
+
+  const clearFrameUrl = () => {
+    if (frameUrlRef.current) {
+      URL.revokeObjectURL(frameUrlRef.current);
+      frameUrlRef.current = null;
+    }
+    setLiveFrameUrl(null);
+  };
+
+  useEffect(() => {
+    const socket = socketClient.socket;
+    if (!socket) return;
+    const onFrame = (frame: SpectatorFrame) => {
+      if (!frame?.playerId || frame.playerId !== watchedIdRef.current) return;
+      if (typeof frame.image === 'string') {
+        if (frameUrlRef.current) {
+          URL.revokeObjectURL(frameUrlRef.current);
+          frameUrlRef.current = null;
+        }
+        setLiveFrameUrl(frame.image);
+      } else {
+        const blob = new Blob([frame.image], { type: frame.mime ?? 'image/webp' });
+        const url = URL.createObjectURL(blob);
+        if (frameUrlRef.current) URL.revokeObjectURL(frameUrlRef.current);
+        frameUrlRef.current = url;
+        setLiveFrameUrl(url);
+      }
+      setFrameSeq((n) => n + 1);
+    };
+    // Socket.IO ket noi lai se tao socket phia server moi -> phai dang ky xem lai.
+    const onConnect = () => setConnectSeq((n) => n + 1);
+    socket.on('spectator:frame', onFrame);
+    socket.on('connect', onConnect);
+    return () => {
+      socket.off('spectator:frame', onFrame);
+      socket.off('connect', onConnect);
+      if (frameUrlRef.current) {
+        URL.revokeObjectURL(frameUrlRef.current);
+        frameUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Danh sách đầy đủ mọi thí sinh trong vòng (không chỉ Top N), làm mới định kỳ.
+  useEffect(() => {
+    let cancelled = false;
+    let retryId = 0;
+    let attempt = 0;
+    const fetchRoster = async () => {
+      const res = await socketClient.emitAck<{ ok: boolean; players?: LeaderboardEntry[] }>(
+        'spectate:list',
+      );
+      if (cancelled) return;
+      if (res?.ok && Array.isArray(res.players)) {
+        attempt = 0;
+        setRoster(res.players);
+        return;
+      }
+      if (attempt < 6) {
+        attempt += 1;
+        retryId = window.setTimeout(fetchRoster, 700);
+      }
+    };
+    void fetchRoster();
+    const id = window.setInterval(() => void fetchRoster(), ROSTER_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(retryId);
+      window.clearInterval(id);
+    };
+  }, [round.index, connectSeq]);
+
+  useEffect(() => {
+    clearFrameUrl();
+    setFrameStale(false);
+    if (!liveFeatureEnabled) return;
+    const socket = socketClient.socket;
+    if (!socket) return;
+
+    const targetId = !liveAllowed || !liveScreenEnabled || !watchedId || watchedFinished ? null : watchedId;
+    let cancelled = false;
+    let retryId = 0;
+    let attempt = 0;
+
+    const send = () => {
+      if (cancelled) return;
+      socket.emit(
+        'spectate:watch',
+        { targetPlayerId: targetId },
+        (res?: { ok?: boolean; error?: string }) => {
+          // Ngay sau khi ket noi lai, player:join co the chua xong -> thu lai.
+          if (cancelled || !targetId || res?.ok !== false) return;
+          if (res.error === 'admin_only' || res.error === 'live_disabled') {
+            setLiveDenied(true);
+            return;
+          }
+          if (res.error === 'not_in_room' && attempt < 8) {
+            attempt += 1;
+            retryId = window.setTimeout(send, 600);
+          }
+        },
+      );
+    };
+    send();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(retryId);
+    };
+  }, [liveFeatureEnabled, liveAllowed, liveScreenEnabled, watchedId, watchedFinished, round.index, connectSeq]);
+
+  // Cho phép thử lại sau khi đổi vòng hoặc kết nối lại (ví dụ admin vừa đăng nhập).
+  useEffect(() => {
+    setLiveDenied(false);
+  }, [round.index, connectSeq]);
+
+  // Nếu quá lâu không có khung hình mới thì báo rõ thay vì "Đang tải..." vô hạn.
+  useEffect(() => {
+    setFrameStale(false);
+    if (!liveAllowed || !liveScreenEnabled || !watchedId || watchedFinished) return;
+    const id = window.setTimeout(() => setFrameStale(true), FRAME_STALE_MS);
+    return () => window.clearTimeout(id);
+  }, [liveAllowed, liveScreenEnabled, watchedId, watchedFinished, round.index, connectSeq, frameSeq]);
+
+  useEffect(() => {
+    return () => {
+      socketClient.socket?.emit('spectate:watch', { targetPlayerId: null });
+    };
+  }, []);
+
+  const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return top.filter((row) => {
+    return rows.filter((row) => {
       if (q && !row.name.toLowerCase().includes(q)) return false;
       if (statusFilter === 'playing') return row.status === 'playing';
       if (statusFilter === 'done') return row.finished || row.status === 'qualified' || row.status === 'finished';
       return true;
     });
-  }, [top, searchQuery, statusFilter]);
+  }, [rows, searchQuery, statusFilter]);
 
   function stepWatched(delta: number) {
-    if (!top.length) return;
+    if (!rows.length) return;
     const base = watchedIndex >= 0 ? watchedIndex : 0;
-    const nextIdx = (base + delta + top.length) % top.length;
-    setWatchedName(top[nextIdx]?.name ?? null);
+    const nextIdx = (base + delta + rows.length) % rows.length;
+    const next = rows[nextIdx];
+    setWatchedKey(next ? next.id ?? next.name : null);
   }
 
   return (
@@ -75,7 +249,7 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
             </div>
             <p className="text-xs text-purple-200/80 mt-0.5">
               {me.status === 'eliminated'
-                ? 'Bạn đã bị loại — tiếp tục theo dõi trực tiếp các thí sinh còn lại.'
+                ? 'Bạn đã bị loại — tiếp tục theo dõi điểm và tiến độ các thí sinh còn lại.'
                 : 'Bạn vào giữa giải — theo dõi vòng này và thi đấu từ vòng kế tiếp.'}
             </p>
           </div>
@@ -135,11 +309,36 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
               <PlayerStatusBadge status={watched.status} />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {liveFeatureEnabled && watchedId && liveAllowed && (
+                <button
+                  type="button"
+                  onClick={() => setLiveScreenEnabled((prev) => !prev)}
+                  aria-pressed={liveScreenEnabled}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition ${
+                    liveScreenEnabled
+                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
+                      : 'bg-slate-900/80 border-white/10 text-slate-300 hover:bg-slate-800'
+                  }`}
+                  title={liveScreenEnabled ? 'Chuyển sang chỉ xem điểm & tiến độ' : 'Bật xem màn hình thi đấu trực tiếp'}
+                >
+                  {liveScreenEnabled ? (
+                    <>
+                      <MonitorPlay className="w-3.5 h-3.5" />
+                      <span>Đang xem màn hình</span>
+                    </>
+                  ) : (
+                    <>
+                      <BarChart3 className="w-3.5 h-3.5" />
+                      <span>Chỉ xem điểm</span>
+                    </>
+                  )}
+                </button>
+              )}
               {isPinned && (
                 <button
                   type="button"
-                  onClick={() => setWatchedName(null)}
+                  onClick={() => setWatchedKey(null)}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-[11px] font-semibold text-cyan-200 cursor-pointer transition"
                   title="Tự động theo dõi người dẫn đầu"
                 >
@@ -147,7 +346,7 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
                   <span>Theo Top #1</span>
                 </button>
               )}
-              {top.length > 1 && (
+              {rows.length > 1 && (
                 <>
                   <button
                     type="button"
@@ -216,6 +415,64 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
               <span className="text-cyan-300/90">Đang cập nhật theo thời gian thực</span>
             )}
           </div>
+
+          {liveFeatureEnabled && watchedId && liveAllowed && liveScreenEnabled && (
+            <div
+              data-testid="spectator-live-screen"
+              className="rounded-xl border border-cyan-500/25 bg-slate-950/90 overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-3 py-1.5 border-b border-white/8 bg-slate-900/80 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                  <Radio className={`w-3.5 h-3.5 ${watchedFinished ? 'text-slate-400' : 'text-rose-400 animate-pulse'}`} />
+                  {watchedFinished
+                    ? 'Thí sinh đã hoàn tất bài thi'
+                    : liveFrameUrl
+                      ? `Màn hình trực tiếp · ${watched.name}`
+                      : frameStale
+                        ? `Không nhận được khung hình từ ${watched.name}`
+                        : `Đang kết nối màn hình của ${watched.name}...`}
+                </span>
+                {liveFrameUrl && !watchedFinished && (
+                  <span className="font-mono text-[10px] text-emerald-300">LIVE</span>
+                )}
+              </div>
+
+              {watchedFinished ? (
+                <div className="py-8 px-4 text-center text-xs text-slate-400">
+                  {watched.name} đã nộp bài với <strong className="text-cyan-300 font-mono">{watched.score} đ</strong>. Chọn thí sinh khác đang thi để tiếp tục xem.
+                </div>
+              ) : frameStale ? (
+                <div className="py-10 px-4 text-center text-xs text-slate-400 space-y-1.5">
+                  <MonitorPlay className="w-6 h-6 text-amber-400/80 mx-auto" />
+                  <div>Không nhận được khung hình trực tiếp.</div>
+                  <div className="text-slate-500">
+                    Thí sinh có thể đã mất kết nối hoặc tắt thiết bị. Hãy chọn người khác bên dưới.
+                  </div>
+                </div>
+              ) : liveFrameUrl ? (
+                <div className="p-2 bg-[#0b101c] flex items-center justify-center">
+                  <img
+                    src={liveFrameUrl}
+                    alt={`Màn hình thi đấu của ${watched.name}`}
+                    className="w-full max-h-[360px] object-contain rounded-lg select-none"
+                  />
+                </div>
+              ) : (
+                <div className="py-10 px-4 text-center text-xs text-slate-400 space-y-1.5">
+                  <MonitorPlay className="w-6 h-6 text-cyan-400/70 mx-auto" />
+                  <div>Đang tải khung hình trực tiếp từ thiết bị thí sinh...</div>
+                </div>
+              )}
+            </div>
+          )}
+          {liveFeatureEnabled && watchedId && !liveAllowed && (
+            <div className="rounded-xl border border-slate-700/70 bg-slate-950/70 px-3 py-2.5 text-[11px] text-slate-300 flex items-start gap-2">
+              <MonitorPlay className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+              <span>
+                Màn hình trực tiếp chỉ hiển thị trên thiết bị admin/máy chiếu. Bạn vẫn theo dõi được điểm và tiến độ của thí sinh bên dưới.
+              </span>
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center text-xs text-slate-400">
@@ -252,13 +509,12 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
               </button>
             ))}
             <span className="font-mono text-[11px] text-slate-400 ml-1 tabular-nums">
-              {filteredTop.length}
-              {leaderboard ? `/${leaderboard.count}` : ''}
+              {filteredRows.length}/{rows.length || leaderboard?.count || 0}
             </span>
           </div>
         </div>
 
-        {top.length > 0 && (
+        {rows.length > 0 && (
           <div className="px-3 pt-2.5">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -267,7 +523,7 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Tìm tên thí sinh để theo dõi"
-                placeholder="Tìm nhanh thí sinh trong Top..."
+                placeholder="Tìm nhanh thí sinh..."
                 className="w-full rounded-xl border border-slate-800 bg-slate-950/70 pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/50"
               />
               {searchQuery && (
@@ -285,20 +541,21 @@ export function SpectatorView({ round, me, leaderboard }: Props) {
         )}
 
         <div className="max-h-[320px] overflow-y-auto p-2 space-y-1.5">
-          {top.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="text-xs text-slate-500 text-center py-6">Đang cập nhật bảng xếp hạng...</div>
-          ) : filteredTop.length === 0 ? (
+          ) : filteredRows.length === 0 ? (
             <div className="text-xs text-slate-500 text-center py-6">
               Không có thí sinh phù hợp bộ lọc.
             </div>
           ) : (
-            filteredTop.map((row) => {
-              const isSelected = watched?.name === row.name;
+            filteredRows.map((row) => {
+              const rowKey = row.id ?? row.name;
+              const isSelected = watchedKeyResolved === rowKey;
               return (
                 <button
-                  key={`${row.rank}-${row.name}`}
+                  key={rowKey}
                   type="button"
-                  onClick={() => setWatchedName(row.name)}
+                  onClick={() => setWatchedKey(rowKey)}
                   aria-pressed={isSelected}
                   className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl border transition cursor-pointer ${
                     isSelected
