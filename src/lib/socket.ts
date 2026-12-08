@@ -8,6 +8,10 @@ const PLAYER_SESSION_STORAGE = 'arenaplay_player_session';
 const REFRESH_AUTH_STORAGE = 'arenaplay_refresh_auth';
 const ADMIN_TOKEN_STORAGE = 'arenaplay_admin_token';
 const SAVED_ROUNDS_STORAGE = 'arenaplay_saved_rounds';
+const ADMIN_COUNTDOWN_STORAGE = 'arenaplay_admin_countdown';
+const DEFAULT_COUNTDOWN_SEC = 5;
+const MIN_COUNTDOWN_SEC = 1;
+const MAX_COUNTDOWN_SEC = 60;
 
 export interface SavedPlayerSession {
   code: string;
@@ -145,6 +149,31 @@ export function loadSavedRoundsTemplate<T = unknown>(): T[] | null {
 export function clearSavedRoundsTemplate(): void {
   try {
     localStorage.removeItem(SAVED_ROUNDS_STORAGE);
+  } catch {
+    // ignore
+  }
+}
+
+export function clampAdminCountdown(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_COUNTDOWN_SEC;
+  return Math.min(MAX_COUNTDOWN_SEC, Math.max(MIN_COUNTDOWN_SEC, Math.round(value)));
+}
+
+/** Số giây đếm ngược Admin đã chọn gần nhất (mặc định 5s). */
+export function loadAdminCountdown(): number {
+  try {
+    const raw = localStorage.getItem(ADMIN_COUNTDOWN_STORAGE);
+    if (!raw) return DEFAULT_COUNTDOWN_SEC;
+    const parsed = Number(raw);
+    return clampAdminCountdown(parsed);
+  } catch {
+    return DEFAULT_COUNTDOWN_SEC;
+  }
+}
+
+export function saveAdminCountdown(value: number): void {
+  try {
+    localStorage.setItem(ADMIN_COUNTDOWN_STORAGE, String(clampAdminCountdown(value)));
   } catch {
     // ignore
   }

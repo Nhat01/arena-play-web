@@ -50,7 +50,7 @@ export function App() {
   const [leaderboard, setLeaderboard] = useState<RoundLeaderboard | null>(null);
   const [meLive, setMeLive] = useState<MeRealtime | null>(null);
   const [bannerAlert, setBannerAlert] = useState<string | null>(null);
-  const [prefillCode, setPrefillCode] = useState(initialQueryCode);
+  const [prefillCode] = useState(initialQueryCode);
   const [copiedHeaderCode, setCopiedHeaderCode] = useState(false);
   const [socketRev, setSocketRev] = useState(0);
   const [headerExpanded, setHeaderExpanded] = useState(false);
@@ -193,6 +193,20 @@ export function App() {
     setTimeout(() => setCopiedHeaderCode(false), 1500);
   }
 
+  /** Mở giao diện người chơi trong tab mới (giữ nguyên tab Admin đang chạy). */
+  function openPlayerTab(code?: string) {
+    const roomCode = code ?? roomState?.room.code ?? adminSnapshot?.code;
+    const url = roomCode
+      ? `${window.location.origin}/?code=${encodeURIComponent(roomCode)}`
+      : `${window.location.origin}/`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  /** Mở bảng điều khiển Admin trong tab mới (giữ nguyên tab Người chơi đang chạy). */
+  function openAdminTab() {
+    window.open(`${window.location.origin}${ADMIN_PATH}`, '_blank', 'noopener,noreferrer');
+  }
+
   return (
     <div className="min-h-screen bg-[#070b14] bg-arena flex flex-col">
       <AppHeader
@@ -206,7 +220,7 @@ export function App() {
         copiedCode={copiedHeaderCode}
         onCopyCode={handleCopyCode}
         onShowServerModal={() => setShowServerModal(true)}
-        onToggleAdmin={() => setMode((m) => (m === 'admin' ? 'player' : 'admin'))}
+        onToggleAdmin={() => (mode === 'admin' ? openPlayerTab() : openAdminTab())}
         onLeaveRoom={handleLeaveRoom}
         onExpand={() => setHeaderExpanded(true)}
         onCollapse={() => setHeaderExpanded(false)}
@@ -264,11 +278,8 @@ export function App() {
               setAdminSnapshot(null);
             }}
             onSelectSnapshot={setAdminSnapshot}
-            onPlayAsHost={(code) => {
-              setPrefillCode(code);
-              setMode('player');
-            }}
-            onBackToPlayer={() => setMode('player')}
+            onPlayAsHost={(code) => openPlayerTab(code)}
+            onBackToPlayer={() => openPlayerTab()}
           />
         ) : !roomState ? (
           <JoinView

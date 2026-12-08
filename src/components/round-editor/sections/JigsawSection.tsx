@@ -125,7 +125,7 @@ export function JigsawSection({ draft: d, disabled, updateDraft, updateOption }:
               disabled={disabled}
               value={currentImg}
               maxLength={500}
-              placeholder="Hoặc dán URL ảnh tùy chỉnh (https://... hoặc /puzzles/...)"
+              placeholder="Hoặc dán URL ảnh tùy chỉnh (https://... hoặc /jigsaw/...)"
               onChange={(e) => updateOption('image', e.target.value)}
               className={`w-full px-3 py-2 rounded-xl bg-slate-950 border text-white text-xs ${
                 invalidUrl ? 'border-rose-500' : 'border-slate-700'

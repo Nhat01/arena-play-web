@@ -4,6 +4,7 @@ import { CheckCircle2, ShieldCheck, AlertCircle } from 'lucide-react';
 import type { MeRealtime, MeView, PublicRound, RoundLeaderboard } from '../types/game';
 import { socketClient } from '../lib/socket';
 import { formatServerError } from '../lib/errors';
+import { toast } from '../components/Toast';
 import { RoundTimer } from '../components/ServerClock';
 import { LeaderboardPanel } from '../components/LeaderboardPanel';
 import { SpectatorView } from '../components/SpectatorView';
@@ -202,6 +203,7 @@ export function GameStage({
   const latestProgressRef = useRef(0);
   const latestLinesRef = useRef<number | undefined>(undefined);
   const finishedRef = useRef(me.finished);
+  const submittingRef = useRef(false);
   const boardCaptureRef = useRef<HTMLDivElement>(null);
   const capturingFrameRef = useRef(false);
   const lastFrameHashRef = useRef(0);
@@ -327,19 +329,23 @@ export function GameStage({
 
   const handleFinish = useCallback(
     async (payload: { score: number; lines?: number; failed?: boolean }) => {
-      if (finishedRef.current || !me.participating) return;
-      finishedRef.current = true;
-      setLocalFinished(true);
+      if (finishedRef.current || submittingRef.current || !me.participating) return;
+      submittingRef.current = true;
       setSubmitError(null);
       const res = await socketClient.emitAck<{ ok: boolean; error?: string; score?: number }>('player:finish', payload);
-      if (!res.ok) {
-        if (res.error !== 'already_finished') {
-          setSubmitError(formatServerError(res.error));
-        }
-      } else {
-        setSubmittedScore(res.score ?? payload.score);
+      submittingRef.current = false;
+      if (res.ok || res.error === 'already_finished') {
+        finishedRef.current = true;
+        setLocalFinished(true);
+        setSubmittedScore(res.ok ? (res.score ?? payload.score) : payload.score);
+        onFinishedLocal();
+        return;
       }
-      onFinishedLocal();
+      // Server từ chối (điểm bất thường/hết giờ...): không đánh dấu đã nộp để
+      // người chơi không bị kẹt ở overlay "Đã nộp bài" trong khi vòng vẫn chạy.
+      const message = formatServerError(res.error);
+      setSubmitError(message);
+      toast.error(message);
     },
     [me.participating, onFinishedLocal],
   );
@@ -347,9 +353,14 @@ export function GameStage({
   // Tự động nộp bài ngay khi hết giờ theo đồng hồ server
   useEffect(() => {
     if (!me.participating || localFinished) return;
+    let lastAttemptAt = 0;
     const check = () => {
       if (finishedRef.current) return;
       if (socketClient.serverNow() >= round.endAt - 200) {
+        // Giãn cách giữa các lần thử để không spam server/toast nếu bị từ chối.
+        const now = Date.now();
+        if (now - lastAttemptAt < 1500) return;
+        lastAttemptAt = now;
         handleFinish({
           score: latestScoreRef.current,
           ...(latestLinesRef.current !== undefined ? { lines: latestLinesRef.current } : {}),

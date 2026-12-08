@@ -6,7 +6,10 @@ import type {
   RoomSummary,
 } from '../../types/game';
 import {
+  clampAdminCountdown,
+  loadAdminCountdown,
   loadSavedRoundsTemplate,
+  saveAdminCountdown,
   saveSavedRoundsTemplate,
   socketClient,
 } from '../../lib/socket';
@@ -48,7 +51,12 @@ export function useAdminController({
   const [roomSearch, setRoomSearch] = useState('');
 
   // Điều khiển phòng
-  const [countdownSec, setCountdownSec] = useState(5);
+  const [countdownSec, setCountdownSecState] = useState(() => loadAdminCountdown());
+  function setCountdownSec(value: number) {
+    const next = clampAdminCountdown(value);
+    setCountdownSecState(next);
+    saveAdminCountdown(next);
+  }
   const [tab, setTab] = useState<'players' | 'rounds' | 'logs'>('players');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<PlayerFilter>('all');

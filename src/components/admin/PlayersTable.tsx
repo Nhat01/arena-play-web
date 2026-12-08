@@ -1,6 +1,7 @@
 import { Ban, Flag, Search, UserCheck } from 'lucide-react';
 import type { AdminPlayerRow } from '../../types/game';
 import { formatDurationMs } from '../ServerClock';
+import { PlayerAvatar } from '../PlayerAvatar';
 import { PlayerStatusBadge } from '../StatusBadge';
 import type { ConfirmFn, RunAction } from './types';
 
@@ -72,6 +73,12 @@ export function PlayersTable({
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         p.connected ? 'bg-emerald-400' : 'bg-slate-600'
                       }`}
+                    />
+                    <PlayerAvatar
+                      name={p.name}
+                      src={p.avatarUrl}
+                      className="w-6 h-6 rounded-lg border border-white/10 shrink-0"
+                      textClassName="text-[10px]"
                     />
                     <span className="font-semibold text-white">{p.name}</span>
                     {p.isHost && (

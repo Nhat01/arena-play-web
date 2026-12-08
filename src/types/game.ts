@@ -266,6 +266,7 @@ export interface AdminRoundConfig {
 export interface AdminPlayerRow {
   id: string;
   name: string;
+  avatarUrl?: string | null;
   connected: boolean;
   status: 'active' | 'eliminated';
   total: number;
