@@ -1,5 +1,6 @@
 import type { ConfigSectionProps } from './types';
 import {
+  BlockBlastSection,
   BubbleShooterSection,
   ColorLinesSection,
   ColumnsSection,
@@ -21,10 +22,16 @@ import {
   SokobanUnblockSection,
 } from './sections/MazeSections';
 import {
+  ChimpTestSection,
+  Game2048Section,
   GenericSection,
   MathBlitzSection,
   MemoryMatchSection,
+  OddOneOutSection,
+  SchulteSection,
+  SlidingPuzzleSection,
   SpotDiffSection,
+  TangramSection,
   TapFastSection,
 } from './sections/MiscSections';
 
@@ -66,6 +73,20 @@ export function GameConfigSections(props: ConfigSectionProps) {
       return <BubbleShooterSection {...props} />;
     case 'pipeconnect':
       return <PipeConnectSection {...props} />;
+    case 'blockblast':
+      return <BlockBlastSection {...props} />;
+    case 'game2048':
+      return <Game2048Section {...props} />;
+    case 'slidingpuzzle':
+      return <SlidingPuzzleSection {...props} />;
+    case 'schulte':
+      return <SchulteSection {...props} />;
+    case 'oddoneout':
+      return <OddOneOutSection {...props} />;
+    case 'chimptest':
+      return <ChimpTestSection {...props} />;
+    case 'tangram':
+      return <TangramSection {...props} />;
     case 'mathblitz':
       return <MathBlitzSection {...props} />;
     case 'tapfast':

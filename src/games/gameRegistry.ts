@@ -19,6 +19,13 @@ import { NutsBoltsGame } from './NutsBoltsGame';
 import { SpotDiffGame } from './SpotDiffGame';
 import { BubbleShooterGame } from './BubbleShooterGame';
 import { PipeConnectGame } from './PipeConnectGame';
+import { BlockBlastGame } from './BlockBlastGame';
+import { Game2048Game } from './Game2048Game';
+import { SlidingPuzzleGame } from './SlidingPuzzleGame';
+import { SchulteGame } from './SchulteGame';
+import { OddOneOutGame } from './OddOneOutGame';
+import { ChimpTestGame } from './ChimpTestGame';
+import { TangramGame } from './TangramGame';
 import { GenericGame } from './GenericGame';
 
 /**
@@ -50,5 +57,12 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   spotdiff: SpotDiffGame,
   bubbleshooter: BubbleShooterGame,
   pipeconnect: PipeConnectGame,
+  blockblast: BlockBlastGame,
+  game2048: Game2048Game,
+  slidingpuzzle: SlidingPuzzleGame,
+  schulte: SchulteGame,
+  oddoneout: OddOneOutGame,
+  chimptest: ChimpTestGame,
+  tangram: TangramGame,
   generic: GenericGame,
 };

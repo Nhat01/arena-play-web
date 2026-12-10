@@ -332,3 +332,91 @@
   animation: tube-solve-flare 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes tile-merge {
+  0% { transform: scale(0.84); filter: brightness(1.05); }
+  55% { transform: scale(1.1); filter: brightness(1.22); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.animate-tile-merge {
+  animation: tile-merge 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes piece-snap {
+  0% { transform: scale(0.76); opacity: 0.72; }
+  65% { transform: scale(1.07); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-piece-snap {
+  animation: piece-snap 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes click-ripple {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.animate-click-ripple {
+  animation: click-ripple 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tactile-pop {
+  0% { transform: scale(0.86); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.animate-tactile-pop {
+  animation: tactile-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chimp-mask-flip {
+  0% { transform: scaleY(0.25) rotateX(70deg); opacity: 0.55; }
+  70% { transform: scaleY(1.05) rotateX(-5deg); opacity: 1; }
+  100% { transform: scaleY(1) rotateX(0deg); opacity: 1; }
+}
+
+.animate-chimp-mask {
+  animation: chimp-mask-flip 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes score-float {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.86); }
+  25% { opacity: 1; transform: translate(-50%, -2px) scale(1.04); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(0.96); }
+}
+
+.animate-score-float {
+  animation: score-float 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Zero-specificity tactile polish so per-component transitions/transforms remain authoritative */
+:where(.game-surface button) {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.game-surface button),
+  :where(.game-surface [class*="transition"]) {
+    transition-duration: 0.01ms !important;
+  }
+  .animate-pop,
+  .animate-tile-merge,
+  .animate-piece-snap,
+  .animate-click-ripple,
+  .animate-tactile-pop,
+  .animate-chimp-mask,
+  .animate-score-float,
+  .animate-ball-spawn,
+  .animate-orb-pop,
+  .animate-blast-ring,
+  .animate-pikachu-pop,
+  .animate-beam-draw,
+  .animate-mem-deal,
+  .animate-cell-reveal,
+  .animate-shake {
+    animation-duration: 0.01ms !important;
+  }
+}

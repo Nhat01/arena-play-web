@@ -115,7 +115,7 @@ export function MinesweeperBoard({
                   e.preventDefault();
                   onToggleFlag(r, c);
                 }}
-                className={`relative aspect-square font-mono font-extrabold flex items-center justify-center touch-manipulation transition-colors ${
+                className={`relative aspect-square font-mono font-extrabold flex items-center justify-center touch-manipulation transition-[transform,colors,box-shadow] duration-100 ${
                   isDense && !zoomed
                     ? 'rounded-[4px] sm:rounded-md text-[11px] sm:text-sm'
                     : 'rounded-[5px] sm:rounded-md text-xs sm:text-sm'
@@ -127,10 +127,10 @@ export function MinesweeperBoard({
                       : isOpen
                         ? 'bg-slate-900/90 border border-slate-800/80'
                         : isStarter
-                          ? 'bg-emerald-500/25 border-2 border-emerald-400 cursor-pointer shadow-[0_0_12px_rgba(52,211,153,0.35)]'
+                          ? 'bg-emerald-500/25 border-2 border-emerald-400 cursor-pointer shadow-[0_0_12px_rgba(52,211,153,0.35)] active:scale-[0.92]'
                           : isChordTarget
-                            ? 'bg-cyan-900/45 border border-cyan-400/75 scale-[0.95] cursor-pointer'
-                            : 'bg-gradient-to-b from-slate-700/95 to-slate-800 hover:from-slate-600/90 hover:to-slate-700 border border-t-slate-500/60 border-l-slate-600/60 border-b-slate-950 border-r-slate-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] cursor-pointer active:translate-y-[1px]'
+                            ? 'bg-cyan-900/45 border border-cyan-400/75 scale-[0.94] cursor-pointer'
+                            : 'bg-gradient-to-b from-slate-700/95 to-slate-800 hover:from-slate-600/90 hover:to-slate-700 border border-t-slate-500/60 border-l-slate-600/60 border-b-slate-950 border-r-slate-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] cursor-pointer active:scale-[0.92]'
                 }`}
               >
                 {isBoom && (

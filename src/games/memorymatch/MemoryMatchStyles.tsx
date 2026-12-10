@@ -7,13 +7,17 @@ export function MemoryMatchStyles() {
         container-type: inline-size;
         touch-action: manipulation;
         -webkit-tap-highlight-color: transparent;
+        transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .mem-scene:active:not(:disabled) {
+        transform: scale(0.94);
       }
       .mem-card-inner {
         position: relative;
         width: 100%;
         height: 100%;
         transform-style: preserve-3d;
-        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
         will-change: transform;
       }
       .mem-card-inner.is-flipped {

@@ -162,3 +162,188 @@ export function GenericSection({ draft: d, disabled, updateOption, updateDraft }
     </div>
   );
 }
+
+export function Game2048Section({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  return (
+    <div className="space-y-3 text-xs">
+      <OptionalTargetControl
+        label="Mốc ô số mục tiêu"
+        unit="ô"
+        value={d.options.targetTile as number | null | undefined}
+        defaultValue={2048}
+        min={128}
+        max={4096}
+        step={256}
+        presets={[256, 512, 1024, 2048, 4096]}
+        disabled={disabled}
+        onChange={(val) => updateOption('targetTile', val)}
+      />
+      <SegmentedChoices
+        label="Kích thước bảng"
+        hint="4×4 hoặc 5×5"
+        compact
+        value={String(d.options.gridSize ?? 4)}
+        disabled={disabled}
+        options={[
+          { value: '4', label: '4×4 (Chuẩn)' },
+          { value: '5', label: '5×5 (Rộng)' },
+        ]}
+        onChange={(v) => updateOption('gridSize', Number(v))}
+      />
+    </div>
+  );
+}
+
+export function SlidingPuzzleSection({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  return (
+    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+      <NumberStepper
+        label="Số màn liên tiếp"
+        hint="1 - 8 màn"
+        min={1}
+        max={8}
+        disabled={disabled}
+        value={Number(d.options.levels ?? 3)}
+        presets={[{ value: 2 }, { value: 3 }, { value: 4 }, { value: 5 }]}
+        onChange={(val) => updateOption('levels', val)}
+      />
+      <SegmentedChoices
+        label="Kích thước bảng"
+        hint="3×3 - 5×5"
+        compact
+        value={String(d.options.gridSize ?? 4)}
+        disabled={disabled}
+        options={[
+          { value: '3', label: '3×3 (Dễ)' },
+          { value: '4', label: '4×4 (Chuẩn)' },
+          { value: '5', label: '5×5 (Khó)' },
+        ]}
+        onChange={(v) => updateOption('gridSize', Number(v))}
+      />
+    </div>
+  );
+}
+
+export function SchulteSection({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  const levels = Number(d.options.levels ?? 2);
+  const gridSize = Number(d.options.gridSize ?? 5);
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="grid sm:grid-cols-2 gap-3">
+        <NumberStepper
+          label="Số bảng Schulte"
+          hint="1 - 6 bảng"
+          min={1}
+          max={6}
+          disabled={disabled}
+          value={levels}
+          presets={[{ value: 1 }, { value: 2 }, { value: 3 }, { value: 4 }]}
+          onChange={(val) => updateOption('levels', val)}
+        />
+        <SegmentedChoices
+          label="Kích thước lưới"
+          hint="4×4 - 7×7"
+          compact
+          value={String(gridSize)}
+          disabled={disabled}
+          options={[
+            { value: '4', label: '4×4' },
+            { value: '5', label: '5×5' },
+            { value: '6', label: '6×6' },
+            { value: '7', label: '7×7' },
+          ]}
+          onChange={(v) => updateOption('gridSize', Number(v))}
+        />
+      </div>
+      <div className="text-[11px] text-slate-400 bg-slate-950/60 border border-slate-800/80 rounded-lg px-3 py-1.5">
+        Tổng cộng cần bấm đúng <strong className="text-cyan-300 font-mono">{levels * gridSize * gridSize}</strong> số theo thứ tự tăng dần.
+      </div>
+    </div>
+  );
+}
+
+export function OddOneOutSection({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  return (
+    <div className="space-y-3 text-xs">
+      <NumberStepper
+        label="Số câu hỏi mục tiêu"
+        hint="10 - 60 câu"
+        min={10}
+        max={60}
+        step={5}
+        disabled={disabled}
+        value={Number(d.options.targetCount ?? 25)}
+        presets={[{ value: 15 }, { value: 20 }, { value: 25 }, { value: 35 }, { value: 50 }]}
+        onChange={(val) => updateOption('targetCount', val)}
+      />
+      <SegmentedChoices
+        label="Chế độ câu hỏi"
+        value={String(d.options.mode ?? 'mixed')}
+        disabled={disabled}
+        options={[
+          { value: 'mixed', label: 'Hỗn hợp (Cả hai)' },
+          { value: 'visual', label: 'Tìm ô khác biệt' },
+          { value: 'stroop', label: 'Màu mực Stroop' },
+        ]}
+        onChange={(v) => updateOption('mode', v)}
+      />
+    </div>
+  );
+}
+
+export function ChimpTestSection({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  const levels = Number(d.options.levels ?? 6);
+  const startCount = Number(d.options.startCount ?? 4);
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="grid sm:grid-cols-2 gap-3">
+        <NumberStepper
+          label="Số màn thử thách"
+          hint="3 - 10 màn"
+          min={3}
+          max={10}
+          disabled={disabled}
+          value={levels}
+          presets={[{ value: 4 }, { value: 5 }, { value: 6 }, { value: 8 }, { value: 10 }]}
+          onChange={(val) => updateOption('levels', val)}
+        />
+        <NumberStepper
+          label="Số lượng chữ số màn đầu"
+          hint="3 - 7 số"
+          min={3}
+          max={7}
+          disabled={disabled}
+          value={startCount}
+          presets={[{ value: 3 }, { value: 4 }, { value: 5 }, { value: 6 }]}
+          onChange={(val) => updateOption('startCount', val)}
+        />
+      </div>
+      <div className="text-[11px] text-slate-400 bg-slate-950/60 border border-slate-800/80 rounded-lg px-3 py-1.5">
+        Độ dài chuỗi tăng +1 mỗi màn (màn cuối đạt <strong className="text-cyan-300 font-mono">{Math.min(15, startCount + levels - 1)}</strong> số).
+      </div>
+    </div>
+  );
+}
+
+export function TangramSection({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  return (
+    <div className="grid sm:grid-cols-2 gap-3 text-xs items-stretch">
+      <NumberStepper
+        label="Số mẫu đa giác"
+        hint="1 - 6 mẫu"
+        min={1}
+        max={6}
+        disabled={disabled}
+        value={Number(d.options.levels ?? 3)}
+        presets={[{ value: 2 }, { value: 3 }, { value: 4 }, { value: 6 }]}
+        onChange={(val) => updateOption('levels', val)}
+      />
+      <div className="rounded-xl bg-slate-950/60 border border-slate-800/80 p-3 text-[11px] text-slate-400 flex items-center">
+        <span>
+          Mỗi mẫu gồm đúng <strong className="text-cyan-300 font-mono">7 mảnh Tangram</strong> (hỗ trợ xoay 45° và lật mảnh bình hành).
+        </span>
+      </div>
+    </div>
+  );
+}
+

@@ -192,3 +192,36 @@ export function TripleTileSection({ draft: d, disabled, updateOption }: ConfigSe
     </div>
   );
 }
+
+export function BlockBlastSection({ draft: d, disabled, updateOption }: ConfigSectionProps) {
+  return (
+    <div className="space-y-3 text-xs">
+      <OptionalTargetControl
+        label="Điểm mục tiêu"
+        unit="điểm"
+        value={d.options.targetScore as number | null | undefined}
+        defaultValue={1500}
+        min={200}
+        max={50000}
+        step={200}
+        presets={[800, 1200, 1800, 2800, 4500]}
+        disabled={disabled}
+        onChange={(val) => updateOption('targetScore', val)}
+      />
+      <SegmentedChoices
+        label="Kích thước lưới"
+        hint="8×8 - 10×10"
+        compact
+        value={String(d.options.gridSize ?? 8)}
+        disabled={disabled}
+        options={[
+          { value: '8', label: '8×8 (Chuẩn)' },
+          { value: '9', label: '9×9' },
+          { value: '10', label: '10×10' },
+        ]}
+        onChange={(v) => updateOption('gridSize', Number(v))}
+      />
+    </div>
+  );
+}
+

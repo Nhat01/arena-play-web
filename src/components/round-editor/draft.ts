@@ -58,6 +58,20 @@ export function defaultOptionsFor(gameId: string): Record<string, unknown> {
       return { targetScore: 1500, colors: 5, initialRows: 5 };
     case 'pipeconnect':
       return { levels: 3, gridSize: 5, difficulty: 'medium' };
+    case 'blockblast':
+      return { targetScore: 1500, gridSize: 8 };
+    case 'game2048':
+      return { targetTile: 2048, gridSize: 4 };
+    case 'slidingpuzzle':
+      return { levels: 3, gridSize: 4 };
+    case 'schulte':
+      return { levels: 2, gridSize: 5 };
+    case 'oddoneout':
+      return { targetCount: 25, mode: 'mixed' };
+    case 'chimptest':
+      return { levels: 6, startCount: 4 };
+    case 'tangram':
+      return { levels: 3 };
     case 'mathblitz':
       return { targetCount: 25, maxNumber: 50, ops: 'basic' };
     case 'generic':
@@ -103,6 +117,13 @@ const COMPLETABLE_GAMES = new Set([
   'spotdiff',
   'bubbleshooter',
   'pipeconnect',
+  'blockblast',
+  'game2048',
+  'slidingpuzzle',
+  'schulte',
+  'oddoneout',
+  'chimptest',
+  'tangram',
   'generic',
 ]);
 
@@ -115,6 +136,8 @@ export function supportsCompletion(d: DraftRound): boolean {
   if (d.game === 'bubbleshooter') return d.options.targetScore != null && Number(d.options.targetScore) > 0;
   if (d.game === 'colorlines') return d.options.targetScore != null && Number(d.options.targetScore) > 0;
   if (d.game === 'columns') return d.options.targetScore != null && Number(d.options.targetScore) > 0;
+  if (d.game === 'blockblast') return d.options.targetScore != null && Number(d.options.targetScore) > 0;
+  if (d.game === 'game2048') return d.options.targetTile != null && Number(d.options.targetTile) > 0;
   if (d.game === 'tetris') return d.options.targetLines != null && Number(d.options.targetLines) > 0;
   if (d.game === 'generic') {
     return (
@@ -139,6 +162,11 @@ export function supportsCompletion(d: DraftRound): boolean {
     'nutsbolts',
     'spotdiff',
     'pipeconnect',
+    'slidingpuzzle',
+    'schulte',
+    'oddoneout',
+    'chimptest',
+    'tangram',
   ]).has(d.game);
 }
 
@@ -200,6 +228,34 @@ export function getGameConfigSummary(d: DraftRound): string {
       return `${Number(o.levels ?? 3)} tranh • ${Number(o.diffsPerLevel ?? 5)} điểm/màn • Sai ≤${Number(o.maxMistakes ?? 5)}`;
     case 'bubbleshooter':
       return `${o.targetScore ? `Mục tiêu ${o.targetScore}` : 'Đua điểm'} • ${Number(o.colors ?? 5)} màu • ${Number(o.initialRows ?? 5)} hàng`;
+    case 'blockblast': {
+      const g = Number(o.gridSize ?? 8);
+      return `${o.targetScore ? `Mục tiêu ${o.targetScore}đ` : 'Đua điểm'} • Lưới ${g}×${g}`;
+    }
+    case 'game2048': {
+      const g = Number(o.gridSize ?? 4);
+      return `${o.targetTile ? `Chạm ô ${o.targetTile}` : 'Đua điểm'} • Bảng ${g}×${g}`;
+    }
+    case 'slidingpuzzle': {
+      const g = Number(o.gridSize ?? 4);
+      return `${Number(o.levels ?? 3)} màn • Bảng ${g}×${g}`;
+    }
+    case 'schulte': {
+      const g = Number(o.gridSize ?? 5);
+      return `${Number(o.levels ?? 2)} bảng • Lưới ${g}×${g}`;
+    }
+    case 'oddoneout': {
+      const modeMap: Record<string, string> = {
+        mixed: 'Hỗn hợp',
+        visual: 'Tìm ô khác biệt',
+        stroop: 'Màu mực Stroop',
+      };
+      return `${Number(o.targetCount ?? 25)} câu • ${modeMap[String(o.mode ?? 'mixed')] ?? 'Hỗn hợp'}`;
+    }
+    case 'chimptest':
+      return `${Number(o.levels ?? 6)} màn • Bắt đầu ${Number(o.startCount ?? 4)} số`;
+    case 'tangram':
+      return `${Number(o.levels ?? 3)} mẫu đa giác 7 mảnh`;
     case 'mathblitz': {
       const opsMap: Record<string, string> = { addsub: '+ -', basic: '+ - ×', all: '+ - × ÷' };
       return `${Number(o.targetCount ?? 25)} câu • Số ≤${Number(o.maxNumber ?? 50)} • ${opsMap[String(o.ops ?? 'basic')] ?? '+ - ×'}`;
@@ -237,6 +293,12 @@ export function draftToRound(d: DraftRound): AdminRoundConfig {
   }
   if (d.game === 'bubbleshooter' && (!opts.targetScore || Number(opts.targetScore) <= 0)) {
     opts.targetScore = null;
+  }
+  if (d.game === 'blockblast' && (!opts.targetScore || Number(opts.targetScore) <= 0)) {
+    opts.targetScore = null;
+  }
+  if (d.game === 'game2048' && (!opts.targetTile || Number(opts.targetTile) <= 0)) {
+    opts.targetTile = null;
   }
   return {
     game: d.game,

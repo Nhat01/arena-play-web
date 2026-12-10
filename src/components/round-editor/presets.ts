@@ -140,6 +140,55 @@ export const PRESET_TABLES: Record<string, Record<DifficultyKey, PresetData>> = 
     hard: { durationSec: 30, options: {} },
     extreme: { durationSec: 45, options: {} },
   },
+  blockblast: {
+    easy: { durationSec: 120, options: { targetScore: 800, gridSize: 8 } },
+    normal: { durationSec: 150, options: { targetScore: 1200, gridSize: 8 } },
+    medium: { durationSec: 180, options: { targetScore: 1800, gridSize: 8 } },
+    hard: { durationSec: 240, options: { targetScore: 2800, gridSize: 9 } },
+    extreme: { durationSec: 300, options: { targetScore: 4500, gridSize: 10 } },
+  },
+  game2048: {
+    easy: { durationSec: 120, options: { targetTile: 256, gridSize: 4 } },
+    normal: { durationSec: 150, options: { targetTile: 512, gridSize: 4 } },
+    medium: { durationSec: 180, options: { targetTile: 1024, gridSize: 4 } },
+    hard: { durationSec: 240, options: { targetTile: 2048, gridSize: 4 } },
+    extreme: { durationSec: 300, options: { targetTile: 4096, gridSize: 4 } },
+  },
+  slidingpuzzle: {
+    easy: { durationSec: 120, options: { levels: 2, gridSize: 3 } },
+    normal: { durationSec: 150, options: { levels: 2, gridSize: 4 } },
+    medium: { durationSec: 180, options: { levels: 3, gridSize: 4 } },
+    hard: { durationSec: 240, options: { levels: 4, gridSize: 4 } },
+    extreme: { durationSec: 300, options: { levels: 3, gridSize: 5 } },
+  },
+  schulte: {
+    easy: { durationSec: 90, options: { levels: 1, gridSize: 4 } },
+    normal: { durationSec: 120, options: { levels: 2, gridSize: 5 } },
+    medium: { durationSec: 150, options: { levels: 3, gridSize: 5 } },
+    hard: { durationSec: 180, options: { levels: 3, gridSize: 6 } },
+    extreme: { durationSec: 240, options: { levels: 4, gridSize: 7 } },
+  },
+  oddoneout: {
+    easy: { durationSec: 60, options: { targetCount: 15, mode: 'visual' } },
+    normal: { durationSec: 80, options: { targetCount: 20, mode: 'mixed' } },
+    medium: { durationSec: 90, options: { targetCount: 25, mode: 'mixed' } },
+    hard: { durationSec: 110, options: { targetCount: 35, mode: 'mixed' } },
+    extreme: { durationSec: 130, options: { targetCount: 50, mode: 'stroop' } },
+  },
+  chimptest: {
+    easy: { durationSec: 90, options: { levels: 4, startCount: 3 } },
+    normal: { durationSec: 120, options: { levels: 5, startCount: 4 } },
+    medium: { durationSec: 120, options: { levels: 6, startCount: 4 } },
+    hard: { durationSec: 150, options: { levels: 8, startCount: 5 } },
+    extreme: { durationSec: 180, options: { levels: 10, startCount: 6 } },
+  },
+  tangram: {
+    easy: { durationSec: 120, options: { levels: 2 } },
+    normal: { durationSec: 150, options: { levels: 3 } },
+    medium: { durationSec: 180, options: { levels: 3 } },
+    hard: { durationSec: 240, options: { levels: 4 } },
+    extreme: { durationSec: 300, options: { levels: 6 } },
+  },
 };
 
 /** Preset Flow Free: lưới vuông và cỡ khối lập phương riêng. */

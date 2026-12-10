@@ -23,6 +23,13 @@ const GAME_HINTS: Record<string, string> = {
   spotdiff: 'So sánh 2 bức ảnh và chạm vào các điểm khác biệt nhanh nhất (tránh bấm nhầm quá giới hạn)!',
   bubbleshooter: 'Kéo ngắm tia laser (có bật tường) và nhả tay để bắn bóng nổ cụm 3+ quả cùng màu!',
   pipeconnect: 'Chạm vào các đoạn ống để xoay 90°, nối liền đường dẫn nước xanh từ van VÀO đến bể RA!',
+  blockblast: 'Kéo thả 3 mảnh khối vào lưới 8×8 để lấp đầy hàng hoặc cột; phá nhiều hàng liên tiếp để nhân điểm Combo!',
+  game2048: 'Vuốt 4 hướng hoặc bấm phím mũi tên để gộp các ô số giống nhau chạm mốc mục tiêu hoặc ghi điểm cao nhất!',
+  slidingpuzzle: 'Chạm vào ô cạnh khoảng trống hoặc vuốt để trượt sắp xếp các số theo đúng thứ tự 1 → 15!',
+  schulte: 'Giữ mắt nhìn vào tâm bảng và chạm thật nhanh các số theo thứ tự tăng dần từ 1 đến hết!',
+  oddoneout: 'Chạm nhanh ô có màu/biểu tượng khác biệt, hoặc chọn ĐÚNG MÀU MỰC của chữ ở câu hỏi Stroop!',
+  chimptest: 'Ghi nhớ nhanh vị trí các số rồi chạm số 1 — các số còn lại sẽ úp mặt xuống để bạn bấm nối tiếp!',
+  tangram: 'Kéo thả 7 mảnh đa giác vào khung bóng mẫu; chọn mảnh để Xoay 45° (phím R) hoặc Lật (phím F)!',
   generic: 'Hoàn thành thử thách nhanh nhất và đạt điểm cao nhất có thể.',
 };
 

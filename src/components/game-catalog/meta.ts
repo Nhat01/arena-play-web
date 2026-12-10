@@ -117,6 +117,48 @@ export const GAME_META: Record<string, GameMetaInfo> = {
     shortDesc: 'Di chuyển bi qua đường trống để xếp 5+ bi cùng màu thẳng hàng ăn điểm.',
     tags: ['Line 98'],
   },
+  blockblast: {
+    icon: '🟦',
+    category: 'arcade',
+    shortDesc: 'Kéo thả 3 mảnh khối vào lưới 8×8 ăn hàng/cột và giữ chuỗi Combo.',
+    tags: ['Xếp khối', 'Gây nghiện'],
+  },
+  game2048: {
+    icon: '🟨',
+    category: 'logic',
+    shortDesc: 'Vuốt gộp các ô số giống nhau chạm mốc 1024/2048 hoặc đua điểm cao nhất.',
+    tags: ['Gộp số', 'Chiến thuật'],
+  },
+  slidingpuzzle: {
+    icon: '🔢',
+    category: 'logic',
+    shortDesc: 'Trượt các ô số về đúng thứ tự 1 → 15 qua nhiều màn tốc độ.',
+    tags: ['15-Puzzle', 'Tư duy'],
+  },
+  schulte: {
+    icon: '🎯',
+    category: 'speed',
+    shortDesc: 'Tìm và chạm các số theo thứ tự tăng dần 1 → N² nhanh nhất để luyện mắt tập trung.',
+    tags: ['Tập trung', 'Tốc độ'],
+  },
+  oddoneout: {
+    icon: '👁️',
+    category: 'speed',
+    shortDesc: 'Kết hợp tìm ô khác biệt màu/biểu tượng và chọn đúng màu mực Stroop tốc độ cao.',
+    tags: ['Phản xạ', 'Stroop'],
+  },
+  chimptest: {
+    icon: '🐵',
+    category: 'match',
+    shortDesc: 'Ghi nhớ nhanh vị trí các số 1 → N trước khi úp thẻ khi bấm số 1.',
+    tags: ['Trí nhớ', 'Thử thách'],
+  },
+  tangram: {
+    icon: '🔺',
+    category: 'logic',
+    shortDesc: 'Xoay, lật và lắp khớp 7 mảnh đa giác Tangram vào bóng hình mẫu.',
+    tags: ['Hình học', 'Xếp hình'],
+  },
   mathblitz: {
     icon: '➕',
     category: 'speed',
